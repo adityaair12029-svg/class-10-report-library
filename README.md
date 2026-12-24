@@ -1,6 +1,6 @@
 # Class 10 Report Library
 
-A responsive, English-language library of sample-paper reports. The first report includes subject and chapter analysis, question feedback, model solutions and re-attempt practice.
+A responsive, English-language library of sample-paper reports. The report dashboard includes a score gauge, feedback spotlight, subject and difficulty charts, comparison views, chapter groups, question grids, model solutions and re-attempt practice.
 
 ## Deploy to Vercel
 
@@ -17,11 +17,12 @@ Use Node.js 22, then run `npm run build` followed by `npm start`. Open the local
 
 ## Add a report
 
-1. Save a complete report page as `reports/02.html` using the next paper number.
-2. Add its title, subject, chapters, score and maximum to `reports.json`. Add section scores when available.
-3. Include a link to `../index.html` in the report page.
-4. Run `npm run build` and commit the source files and generated `index.html`. Vercel rebuilds the site when the connected branch changes.
+1. Copy `reports/01.html` to `reports/02.html` using the next paper number. Update the title and the JSON in the `report-data` script, including each question's subject, chapter, marks, answer and feedback. Remove the previous review data if it is unavailable.
+2. Add the paper's title, subject, chapters, score and maximum to `reports.json`. Add section scores when available.
+3. Run `npm run build` and commit the source files and generated `index.html`. Vercel rebuilds the site when the connected branch changes.
 
 Each report has a stable path such as `/reports/01.html`. Search, subject and chapter filters use the metadata in `reports.json`. Practice responses stay in the visitor's browser. The site has no automatic chat integration.
+
+Difficulty is estimated from question format and marks. Rank, exam timing and peer statistics are unavailable unless supplied. Score percentage is shown in the Accuracy view.
 
 Published reports and answer feedback are public. Review them for personal information before adding them.
