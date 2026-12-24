@@ -1,0 +1,11 @@
+{
+  "name": "class-10-report-library",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Class 10 sample paper analytics and report library",
+  "scripts": {
+    "build": "node build.cjs",
+    "start": "node serve.cjs"
+  },
+  "engines": { "node": "22.x" }
+}

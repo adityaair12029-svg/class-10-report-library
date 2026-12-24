@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#152641">
+<title>Class 10 Report Library</title>
+<style>
+:root{--bg:#f3f5f9;--paper:#fff;--ink:#17263d;--muted:#596b82;--line:#dce4ee;--blue:#285ed2;--navy:#152641;--teal:#087e78;--soft:#eaf1ff;--shadow:0 3px 14px #182c4c0a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,"Segoe UI",Arial,sans-serif}
+button,input,select{font:inherit}button,a,select{cursor:pointer}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #82a7ff;outline-offset:3px}
+.top{background:var(--paper);border-bottom:1px solid var(--line)}.top-inner{max-width:1240px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 22px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:750;letter-spacing:-.03em;font-size:17px}.brand-icon{width:38px;height:38px;background:var(--navy);border-radius:11px;display:grid;place-items:center;color:white}.top-tag{color:var(--muted);font-size:13px;font-weight:650}
+main{max-width:1240px;margin:auto;padding:24px 22px 42px}.hero{position:relative;overflow:hidden;background:linear-gradient(115deg,#142542,#234478 65%,#2d58a0);border-radius:21px;padding:30px 34px;color:white;display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:180px}
+.hero:before{content:"";position:absolute;width:320px;height:320px;border-radius:50%;border:1px solid #ffffff20;right:-25px;top:-100px;box-shadow:0 0 0 35px #ffffff09,0 0 0 70px #ffffff07;pointer-events:none}
+.eyebrow{font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.15em;color:#b9cef5}.hero h1{font-size:clamp(30px,5vw,48px);line-height:1.12;letter-spacing:-.055em;margin:7px 0}.hero p{max-width:650px;margin:0;color:#d7e5fb}.hero-ring{position:relative;flex:0 0 116px;width:116px;height:116px}
+.grid{display:grid;gap:15px}.metrics{grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 0}.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:20px;min-width:0}
+.label,small,.muted{color:var(--muted)}.label{font-size:13px;font-weight:650}.metric-value{font-size:32px;font-weight:760;letter-spacing:-.05em;line-height:1.25;color:var(--navy);margin:4px 0}.metric-value span{font-size:16px;color:var(--muted);letter-spacing:0;font-weight:600}
+.analytics{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);margin-bottom:24px}.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}h2{font-size:23px;letter-spacing:-.035em;margin:0 0 10px}h3{font-size:17px;letter-spacing:-.025em;margin:0 0 5px}.tag{display:inline-flex;align-items:center;background:var(--soft);color:var(--blue);font-size:12px;font-weight:700;border-radius:99px;padding:4px 10px}
+.chart{width:100%;display:block;margin-top:8px}.chart text{font:12px Inter,"Segoe UI",Arial,sans-serif;fill:var(--muted)}.chart .gridline{stroke:#e2e8f1;stroke-width:1}.chart .bar{fill:var(--blue)}.chart .bar:hover{fill:var(--teal)}
+.subject-row{margin:15px 0}.subject-row .row{font-size:14px;margin-bottom:7px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.track{height:9px;background:#e7edf5;border-radius:8px;overflow:hidden}.fill{height:100%;border-radius:8px;background:var(--blue)}.legend{font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center}.dot{height:10px;width:10px;border-radius:3px;background:var(--blue)}
+.collection{margin-top:8px}.toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:14px 0}.toolbar input,.toolbar select{background:white;border:1px solid #cbd6e4;border-radius:10px;padding:10px 12px;color:var(--ink);min-width:0}.toolbar input{flex:1;min-width:190px}.toolbar select{max-width:100%}
+.report-list{display:grid;gap:10px}.report{display:grid;grid-template-columns:54px minmax(0,1fr) 120px auto;align-items:center;gap:16px;background:white;border:1px solid var(--line);border-radius:15px;padding:16px 18px;box-shadow:var(--shadow)}
+.paper-number{width:48px;height:48px;border:1px solid #cbdafb;background:#eef3ff;color:var(--blue);display:grid;place-items:center;border-radius:12px;font-size:19px;font-weight:750;letter-spacing:-.04em}.report-title{font-size:17px;font-weight:700;letter-spacing:-.02em;margin:0}.report-meta{font-size:13px;color:var(--muted);margin:3px 0 0}.report-score{font-size:20px;font-weight:750;letter-spacing:-.04em}.report-score small{font-size:13px;font-weight:600;letter-spacing:0}.report .track{margin-top:5px;height:6px}
+.actions{display:flex;gap:8px;align-items:center}.btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid #c9d4e3;background:white;color:var(--ink);border-radius:9px;padding:8px 12px;font-size:13px;font-weight:650;white-space:nowrap}.btn.primary{background:var(--blue);border-color:var(--blue);color:white}.btn:hover{filter:brightness(.96)}
+.empty{padding:22px;background:white;border-radius:14px;color:var(--muted);border:1px solid var(--line)}footer{max-width:1240px;margin:auto;padding:0 22px 20px;font-size:12px;color:var(--muted)}#message{min-height:20px;font-size:13px;color:var(--teal)}
+@media(max-width:850px){.analytics{grid-template-columns:1fr}.report{grid-template-columns:48px minmax(0,1fr) 100px}.actions{grid-column:2/-1}.hero{padding:24px}.card{padding:17px}}
+@media(max-width:580px){main{padding:14px 12px 24px}.top-inner{padding:10px 14px}.top-tag{display:none}.hero{padding:19px 16px;gap:8px;border-radius:15px}.hero-ring{width:76px;height:76px;flex-basis:76px}.hero p{font-size:13px}.metrics{gap:8px}.metric{padding:10px 8px}.metric-value{font-size:22px}.metric .label,.metric small{font-size:11px}.report{grid-template-columns:42px minmax(0,1fr);gap:10px;padding:13px}.paper-number{width:40px;height:40px}.report-score-wrap{grid-column:2}.actions{grid-column:2}.toolbar select{flex:1}.chart{min-height:130px}}
+@media(prefers-reduced-motion:no-preference){.btn,.bar{transition:background .15s,fill .15s}}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-inner">
+<a class="brand" href="./index.html"><span class="brand-icon"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 20h18M6 17v-5m6 5V7m6 10V3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></span>Study Analytics</a>
+<span class="top-tag">Class 10 · Practice workspace</span>
+</div></header>
+<main>
+<section class="hero" aria-labelledby="heroTitle"><div><div class="eyebrow">Class 10 · Sample papers</div><h1 id="heroTitle">Report Library</h1><p>Track your practice results, explore chapter performance and revisit every solution in one place.</p></div>
+<svg class="hero-ring" viewBox="0 0 120 120" role="img" id="heroRing" aria-label="Overall score percentage"></svg></section>
+<section class="grid metrics" aria-label="Library metrics" id="metrics"></section>
+<section class="grid analytics" aria-label="Performance analytics">
+<article class="card"><div class="section-head"><h2>Paper performance</h2><span class="tag">Score %</span></div><p class="muted" style="margin:0;font-size:13px">Recent papers in sequence</p><svg id="performance" class="chart" viewBox="0 0 570 230" role="img" aria-label="Recent paper scores"></svg><div class="legend"><i class="dot"></i>Percentage of available marks</div></article>
+<article class="card"><h2>Subject breakdown</h2><p class="muted" style="margin:0;font-size:13px">Combined section scores</p><div id="subjects"></div></article>
+</section>
+<section class="collection"><div class="section-head"><h2>All reports</h2><span class="tag" id="count"></span></div>
+<div class="toolbar"><input id="search" type="search" placeholder="Search title, paper number or chapter" aria-label="Search reports"><select id="subject" aria-label="Filter by subject"><option value="">All subjects</option></select><select id="chapter" aria-label="Filter by chapter"><option value="">All chapters</option></select><select id="sort" aria-label="Sort by paper number"><option value="asc">Paper number ↑</option><option value="desc">Paper number ↓</option></select></div>
+<div class="report-list" id="reports"></div><p id="message" role="status" aria-live="polite"></p></section>
+</main>
+<footer>Class 10 Report Library · Scores reflect the reviewed answer sheets. Practice entries are stored in the current browser.</footer>
+<script>
+const data=[{"number":"01","title":"Class 10 Science Sample Question Paper 01","subject":"Science","scope":"Full syllabus","areas":["Biology","Chemistry","Physics"],"chapters":["Our Environment","Control and Coordination","Life Processes","Heredity","Reproduction","Acids, Bases and Salts","Metals and Non-metals","Chemical Reactions and Equations","Carbon and Its Compounds","Electricity","Magnetic Effects of Electric Current","Light – Reflection and Refraction","Human Eye and the Colourful World"],"score":64,"maximum":80,"sections":[{"name":"Biology","score":22.5,"maximum":30},{"name":"Chemistry","score":23.5,"maximum":25},{"name":"Physics","score":18,"maximum":25}]}];
+const el=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n.toFixed(2)).toString();
+const pct=(n,m)=>m?100*n/m:0;
+const score=data.reduce((a,r)=>a+r.score,0),max=data.reduce((a,r)=>a+r.maximum,0),overall=pct(score,max);
+const areas=[...new Set(data.flatMap(r=>[r.subject,...(r.areas||[]),...(r.sections||[]).map(s=>s.name)]))].sort();
+const chapters=[...new Set(data.flatMap(r=>r.chapters||[]))].sort();
+for(const [id,values] of [['subject',areas],['chapter',chapters]]) for(const v of values){const o=document.createElement('option');o.value=v;o.textContent=v;el(id).append(o)}
+el('heroRing').innerHTML='<circle cx="60" cy="60" r="48" fill="none" stroke="#ffffff30" stroke-width="9"/><circle cx="60" cy="60" r="48" fill="none" stroke="#7ce4d4" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+(3.01593*overall)+' 301.593" transform="rotate(-90 60 60)"/><text x="60" y="60" text-anchor="middle" fill="white" font-size="23" font-weight="700">'+overall.toFixed(1)+'%</text><text x="60" y="77" text-anchor="middle" fill="#d7e5fb" font-size="10">Overall</text>';
+el('metrics').innerHTML=[['Reports',data.length,'Papers reviewed'],['Total marks',fmt(score)+' <span>/ '+fmt(max)+'</span>','Across all reports'],['Subjects',new Set(data.flatMap(r=>(r.sections||[]).map(s=>s.name).length?(r.sections||[]).map(s=>s.name):[r.subject])).size,'Areas covered']].map(([l,v,d])=>'<article class="card metric"><div class="label">'+l+'</div><div class="metric-value">'+v+'</div><small>'+d+'</small></article>').join('');
+function chart(){
+ const rows=[...data].sort((a,b)=>Number(a.number)-Number(b.number)).slice(-12),x0=42,y0=195,ht=170,w=510,slot=w/Math.max(rows.length,1),bw=Math.min(48,slot*.52);
+ let out=[0,25,50,75,100].map(v=>{const y=y0-ht*v/100;return '<line class="gridline" x1="42" y1="'+y+'" x2="552" y2="'+y+'"/><text x="34" y="'+(y+4)+'" text-anchor="end">'+v+'</text>'}).join('');
+ rows.forEach((r,i)=>{const p=pct(r.score,r.maximum),x=x0+slot*(i+.5)-bw/2,h=ht*p/100;out+='<a href="reports/'+encodeURIComponent(r.number)+'.html"><rect class="bar" x="'+x+'" y="'+(y0-h)+'" width="'+bw+'" height="'+h+'" rx="5"><title>Paper '+esc(r.number)+' · '+p.toFixed(1)+'%</title></rect><text x="'+(x+bw/2)+'" y="'+Math.max(13,y0-h-7)+'" text-anchor="middle">'+fmt(p)+'%</text><text x="'+(x+bw/2)+'" y="216" text-anchor="middle">'+esc(r.number)+'</text></a>'});
+ el('performance').innerHTML=out;
+}
+function breakdown(){
+ const sections=new Map();
+ for(const r of data) for(const s of (r.sections?.length?r.sections:[{name:r.subject,score:r.score,maximum:r.maximum}])){
+  const a=sections.get(s.name)||{score:0,maximum:0};a.score+=s.score;a.maximum+=s.maximum;sections.set(s.name,a);
+ }
+ const palette=['#285ed2','#087e78','#7651c8','#b66c1f'];
+ el('subjects').innerHTML=[...sections].map(([name,s],i)=>'<div class="subject-row"><div class="row"><b>'+esc(name)+'</b><span>'+fmt(s.score)+' / '+fmt(s.maximum)+'</span></div><div class="track"><div class="fill" style="width:'+pct(s.score,s.maximum)+'%;background:'+palette[i%palette.length]+'"></div></div></div>').join('');
+}
+function render(){
+ const term=el('search').value.toLowerCase().trim(),sub=el('subject').value,ch=el('chapter').value,dir=el('sort').value==='asc'?1:-1;
+ const rows=data.filter(r=>(!term||[r.title,r.number,...(r.chapters||[])].join(' ').toLowerCase().includes(term))&&(!sub||r.subject===sub||(r.areas||[]).includes(sub)||(r.sections||[]).some(s=>s.name===sub))&&(!ch||(r.chapters||[]).includes(ch))).sort((a,b)=>dir*(Number(a.number)-Number(b.number)));
+ el('count').textContent=rows.length+' report'+(rows.length===1?'':'s');
+ el('reports').innerHTML=rows.map(r=>'<article class="report"><div class="paper-number">'+esc(r.number)+'</div><div><h3 class="report-title">'+esc(r.title)+'</h3><p class="report-meta">'+esc(r.subject)+' · '+esc(r.scope||(r.chapters||[]).join(', '))+'</p></div><div class="report-score-wrap"><div class="report-score">'+fmt(r.score)+' <small>/ '+fmt(r.maximum)+'</small></div><div class="track"><div class="fill" style="width:'+pct(r.score,r.maximum)+'%"></div></div><small>'+pct(r.score,r.maximum).toFixed(1)+'%</small></div><div class="actions"><a class="btn primary" href="reports/'+encodeURIComponent(r.number)+'.html">Open report →</a><button class="btn" data-copy="'+esc(r.number)+'">Copy link</button></div></article>').join('')||'<div class="empty">No reports match your filters.</div>';
+ document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const url=new URL('reports/'+encodeURIComponent(b.dataset.copy)+'.html',location.href).href;try{await navigator.clipboard.writeText(url);el('message').textContent='Report link copied.'}catch(e){el('message').textContent=url}});
+}
+for(const id of ['search','subject','chapter','sort'])el(id).addEventListener(id==='search'?'input':'change',render);
+chart();breakdown();render();
+</script>
+</body>
+</html>
