@@ -17,6 +17,9 @@ fs.mkdirSync(path.join(dist, 'reports'), { recursive: true });
 fs.cpSync(path.join(root, 'assets'), path.join(dist, 'assets'), { recursive: true });
 if (fs.existsSync(path.join(root, 'documents'))) fs.cpSync(path.join(root, 'documents'), path.join(dist, 'documents'), { recursive: true });
 fs.writeFileSync(path.join(dist, 'index.html'), index);
+if (fs.existsSync(path.join(root, 'report.html'))) {
+  fs.copyFileSync(path.join(root, 'report.html'), path.join(dist, 'report.html'));
+}
 for (const report of reports) {
   fs.copyFileSync(path.join(root, 'reports', report.number + '.html'), path.join(dist, 'reports', report.number + '.html'));
 }

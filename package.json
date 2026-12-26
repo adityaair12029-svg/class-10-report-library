@@ -4,8 +4,16 @@
   "private": true,
   "description": "Class 10 sample paper analytics and report library",
   "scripts": {
+    "dev": "node server.mjs",
     "build": "node build.cjs",
-    "start": "node serve.cjs"
+    "start": "node server.mjs",
+    "lint": "node --check build.cjs serve.cjs server.mjs assets/report.js"
   },
-  "engines": { "node": "22.x" }
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "express": "^5.3.0"
+  }
 }

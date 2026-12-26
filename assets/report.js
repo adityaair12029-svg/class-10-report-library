@@ -1,5 +1,64 @@
 (() => {
   'use strict';
+  const sunIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>';
+  const moonIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  const LANG_KEY='class10-lang';
+  const I18N={
+    en:{back:'← Report library',summary:'Summary',subjects:'Subject Analysis',compare:'Comparative Analysis',chapters:'Chapter Analysis',questions:'Question Analysis',handwriting:'Handwriting Review',practice:'Re-attempt Mode',key:'Answer Key and Solutions',cards:'Revision Cards',splitOn:'Side-by-side PDF',splitOff:'Notes only',print:'Print revision sheet',allQ:'All questions',wrongOnly:'Wrong / Partial only',flaggedOnly:'Flagged only',flag:'Flag for revision',flagged:'Flagged',timerTitle:'Board Exam Timer',start:'Start',pause:'Pause',reset:'Reset',logTime:'Log attempt',pace:'Pace'},
+    hi:{back:'← रिपोर्ट लाइब्रेरी',summary:'सारांश',subjects:'विषय विश्लेषण',compare:'तुलनात्मक विश्लेषण',chapters:'अध्याय विश्लेषण',questions:'प्रश्न विश्लेषण',handwriting:'हैंडराइटिंग समीक्षा',practice:'दोबारा अभ्यास',key:'उत्तर कुंजी और हल',cards:'रिवीज़न कार्ड',splitOn:'PDF साथ में देखें',splitOff:'केवल नोट्स',print:'रिवीज़न शीट प्रिंट करें',allQ:'सभी प्रश्न',wrongOnly:'गलत / आंशिक अंक',flaggedOnly:'चिह्नित प्रश्न',flag:'रिवीज़न के लिए चिह्नित करें',flagged:'चिह्नित',timerTitle:'बोर्ड परीक्षा टाइमर',start:'शुरू करें',pause:'रोकें',reset:'रीसेट',logTime:'समय सेव करें',pace:'गति'},
+    hinglish:{back:'← Report Library',summary:'Summary',subjects:'Subject Analysis',compare:'Compare',chapters:'Chapter Mastery',questions:'Questions',handwriting:'Copy Review',practice:'Retry Mode',key:'Answer Key',cards:'Revision Cards',splitOn:'Side-by-Side PDF',splitOff:'Sirf Notes',print:'Print Revision Sheet',allQ:'Saare Qs',wrongOnly:'Sirf Galtiyan',flaggedOnly:'Flagged Qs',flag:'Flag karo',flagged:'Flagged',timerTitle:'3-Hour Board Timer',start:'Start',pause:'Pause',reset:'Reset',logTime:'Attempt Save karo',pace:'Speed'}
+  };
+  let lang=(()=>{try{const v=localStorage.getItem(LANG_KEY);return I18N[v]?v:'en'}catch(e){return 'en'}})();
+  const tr=k=>(I18N[lang]||I18N.en)[k]||I18N.en[k]||k;
+  const applyTheme = t => {
+    document.documentElement.dataset.theme = t;
+    const btn = document.getElementById('themeToggle');
+    if (btn) {
+      btn.innerHTML = t === 'dark' ? sunIcon + '<span>Light</span>' : moonIcon + '<span>Dark</span>';
+      btn.setAttribute('aria-pressed', String(t === 'dark'));
+      btn.setAttribute('aria-label', t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+    }
+  };
+  const topbar = document.querySelector('.topbar');
+  if (topbar && !document.getElementById('themeToggle')) {
+    const back = topbar.querySelector('.back');
+    const actions = document.createElement('div');
+    actions.className = 'topbar-actions';
+    const langSel = document.createElement('select');
+    langSel.id = 'langSelect';
+    langSel.className = 'lang-select';
+    langSel.setAttribute('aria-label', 'Interface language');
+    langSel.innerHTML = '<option value="en">EN</option><option value="hi">EN + हिंदी</option><option value="hinglish">Hinglish</option>';
+    langSel.value = lang;
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.id = 'themeToggle';
+    toggle.className = 'theme-toggle';
+    toggle.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('theme', next); } catch (e) {}
+      applyTheme(next);
+    });
+    if (back) {
+      back.textContent = tr('back');
+      topbar.insertBefore(actions, back);
+      actions.append(langSel, toggle, back);
+    } else {
+      actions.append(langSel, toggle);
+      topbar.append(actions);
+    }
+    langSel.addEventListener('change', () => {
+      lang = I18N[langSel.value] ? langSel.value : 'en';
+      try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+      if (back) back.textContent = tr('back');
+      renderNav();
+      go(active);
+    });
+  }
+  const initialTheme = (() => {
+    try { return document.documentElement.dataset.theme || localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light'); } catch (e) { return 'light'; }
+  })();
+  applyTheme(initialTheme);
   const data = JSON.parse(document.getElementById('report-data').textContent);
   const qs = data.questions;
   const $ = id => document.getElementById(id);
@@ -18,19 +77,31 @@
     {key:'waived',name:'Grace credit',color:'#a58bdd'}
   ];
   const counts = states.map(s=>({...s,n:qs.filter(q=>state(q)===s.key).length}));
-  const tabs = [['summary','Summary'],['subjects','Subject Analysis'],['compare','Comparative Analysis'],['chapters','Chapter Analysis'],['questions','Question Analysis'],['practice','Re-attempt Mode'],['key','Answer Key and Solutions']];
-  if(data.annotationReview?.pages?.length)tabs.splice(5,0,['handwriting','Handwriting Review']);
-  let reviewPage=1;
-  let active='summary', metric='score', comparison='score', analysisMode='type', chapterSubject=subjects[0], chapterGroup='Strengths', qSubject='all', qStatus='all', qType='all', qSelected=null, keySubject='all', keySelected=null, practiceSubject=subjects[0], practiceId=qs[0].id;
+  if (!$('cards')) {
+    const sec = document.createElement('section');
+    sec.id = 'cards';
+    sec.hidden = true;
+    sec.innerHTML = '<div id="cardsContent"></div>';
+    document.querySelector('main')?.appendChild(sec);
+  }
+  const tabKeys = ['summary','subjects','compare','chapters','questions','practice','key','cards'];
+  if (data.annotationReview?.pages?.length) tabKeys.splice(5, 0, 'handwriting');
+  let reviewPage=1, splitPdf=true;
+  let active='summary', metric='score', comparison='score', analysisMode='type', chapterSubject=subjects[0], chapterGroup='Strengths', qSubject='all', qStatus='all', qType='all', qSelected=null, keySubject='all', keySelected=null, practiceSubject='all', practiceFilter='all', practiceId=qs[0].id, cardFilter='deductions';
   const legend = items => '<div class="legend">'+items.map(s=>'<span><i style="background:'+s.color+'"></i>'+esc(s.name)+'</span>').join('')+'</div>';
   const options = (items, selected) => items.map(([v,n])=>'<option value="'+esc(v)+'" '+(v===selected?'selected':'')+'>'+esc(n)+'</option>').join('');
   const subjectOptions = selected => options([['all','All subjects'],...subjects.map(s=>[s,s])],selected);
   const statusLine = () => '<span class="statusline">'+counts.filter(s=>s.n).map(s=>'<span><i style="background:'+s.color+'"></i><b>'+s.n+'</b> '+s.name+'</span>').join('')+'</span>';
+  function renderNav() {
+    $('nav').innerHTML = tabKeys.map(id=>'<button data-tab="'+id+'" class="'+(id===active?'active':'')+'" aria-current="'+(id===active?'page':'false')+'">'+esc(tr(id))+'</button>').join('');
+    document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{go(b.dataset.tab);window.scrollTo(0,0)});
+  }
   function go(id, scroll=false) {
+    if (!tabKeys.includes(id)) id = 'summary';
     active=id;
-    tabs.forEach(([k])=>{$(k).hidden=k!==id;});
+    tabKeys.forEach(k=>{const el=$(k);if(el)el.hidden=k!==id;});
     document.querySelectorAll('nav button').forEach(b=>{b.classList.toggle('active',b.dataset.tab===id);b.setAttribute('aria-current',b.dataset.tab===id?'page':'false')});
-    $('hero').hidden=['summary','compare','questions','practice'].includes(id);
+    $('hero').hidden=['summary','compare','questions','practice','cards','handwriting'].includes(id);
     $('compact').hidden=!['compare','questions'].includes(id);
     if(id==='subjects') renderSubject();
     if(id==='compare') renderCompare();
@@ -39,19 +110,19 @@
     if(id==='handwriting') renderHandwriting();
     if(id==='practice') renderPractice();
     if(id==='key') renderKey();
+    if(id==='cards') renderCards();
     if(scroll) document.querySelector('nav').scrollIntoView({block:'start'});
   }
-  $('nav').innerHTML=tabs.map(([id,name])=>'<button data-tab="'+id+'">'+name+'</button>').join('');
-  document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{go(b.dataset.tab);window.scrollTo(0,0)});
+  renderNav();
   $('paperTitle').textContent=data.title;
   $('paperMeta').textContent='Class 10 · '+(data.subject||'Science')+' · Paper '+data.number+(data.reviewDate?' · Reviewed '+data.reviewDate:'');
   const ratio=pct(total.score,total.max);
-  $('hero').innerHTML='<div class="hero-inner"><div class="gaugebox"><svg class="gauge" viewBox="0 0 260 145" role="img" aria-label="Score '+fmt(total.score)+' out of '+total.max+'"><path d="M 24 118 A 106 106 0 0 1 236 118" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/><path d="M 24 118 A 106 106 0 0 1 236 118" pathLength="100" fill="none" stroke="#008fc3" stroke-width="13" stroke-linecap="round" stroke-dasharray="'+ratio+' 100"/><text x="130" y="79" text-anchor="middle" fill="#344553" font-size="18">Score</text><text x="130" y="111" text-anchor="middle" fill="#202a35" font-size="29">'+fmt(total.score)+'/'+total.max+'</text></svg>'+statusLine()+'</div><div><div class="hero-panel">Score percentage<b>'+fmt(ratio)+'%</b></div><span class="hero-sub">Rank not available</span></div></div>';
+  $('hero').innerHTML='<div class="hero-inner"><div class="gaugebox"><svg class="gauge" viewBox="0 0 260 145" role="img" aria-label="Score '+fmt(total.score)+' out of '+total.max+'"><path d="M 24 118 A 106 106 0 0 1 236 118" fill="none" stroke="var(--gauge-track)" stroke-width="13" stroke-linecap="round"/><path d="M 24 118 A 106 106 0 0 1 236 118" pathLength="100" fill="none" stroke="var(--blue)" stroke-width="13" stroke-linecap="round" stroke-dasharray="'+ratio+' 100"/><text x="130" y="79" text-anchor="middle" fill="var(--muted)" font-size="18">Score</text><text x="130" y="111" text-anchor="middle" fill="var(--ink)" font-size="29">'+fmt(total.score)+'/'+total.max+'</text></svg>'+statusLine()+'</div><div><div class="hero-panel">Score percentage<b>'+fmt(ratio)+'%</b></div><span class="hero-sub">Rank not available</span></div></div>';
   $('compact').innerHTML='<b>Score: '+fmt(total.score)+'/'+total.max+'</b> '+statusLine();
   function donut(items,center,caption) {
     let pos=0, all=items.reduce((n,s)=>n+s.n,0), circ=2*Math.PI*76;
     const arcs=items.map(s=>{let len=all?circ*s.n/all:0;let out=s.n?'<circle cx="100" cy="100" r="76" fill="none" stroke="'+s.color+'" stroke-width="39" stroke-dasharray="'+Math.max(0,len-5)+' '+(circ-Math.max(0,len-5))+'" stroke-dashoffset="'+(-pos)+'" transform="rotate(-90 100 100)"/>':'';pos+=len;return out}).join('');
-    return '<div class="donut"><svg viewBox="0 0 200 200" role="img" aria-label="'+esc(caption)+'"><circle cx="100" cy="100" r="76" fill="none" stroke="#e5e7eb" stroke-width="39"/>'+arcs+'</svg><div class="donut-label"><b>'+center+'</b>'+esc(caption)+'</div></div>';
+    return '<div class="donut"><svg viewBox="0 0 200 200" role="img" aria-label="'+esc(caption)+'"><circle cx="100" cy="100" r="76" fill="none" stroke="var(--donut-track)" stroke-width="39"/>'+arcs+'</svg><div class="donut-label"><b>'+center+'</b>'+esc(caption)+'</div></div>';
   }
   const errorNames = ['Concept','Calculation','Incomplete','Blank part'];
   function errorGroup(q) {
@@ -188,35 +259,120 @@
     const review=data.annotationReview;
     if(!review?.pages?.length)return;
     const page=review.pages.find(p=>p.page===reviewPage)||review.pages[0];
-    $('handwritingContent').innerHTML='<div class="card"><div class="head"><h2>Handwriting Review</h2><a class="btn primary" href="'+esc(review.url)+'" target="_blank" rel="noopener">Open annotated PDF ↗</a></div>'+
-      '<p class="muted-note">AI-assisted teacher-style review. Red ticks show accepted work, circles flag corrections, and G marks grace credit. The score remains '+fmt(total.score)+'/'+total.max+'. Spelling suggestions carry no separate deduction.</p>'+
-      '<div class="toolbar">'+review.pages.map(p=>'<button class="btn '+(p.page===page.page?'active':'')+'" data-review-page="'+p.page+'">Page '+p.page+'</button>').join('')+'</div></div>'+
-      '<div class="card"><div class="head"><h2>Page '+page.page+' analysis</h2><a class="btn" href="'+esc(review.url)+'#page='+page.page+'" target="_blank" rel="noopener">View marked page ↗</a></div>'+
+    const isImage=/\.(png|jpe?g|webp)(\?|$)/i.test(review.url||'');
+    const pdfSrc=esc(review.url)+(isImage?'':'#page='+page.page);
+    const notesHtml='<div class="card split-pane-notes"><div class="head"><h2>Page '+page.page+' analysis</h2><a class="btn small" href="'+pdfSrc+'" target="_blank" rel="noopener">Open full view ↗</a></div>'+
       page.items.map(item=>'<div class="chapter-block"><div class="row"><h3>'+esc(item.q)+'</h3><b class="review-mark">'+esc(item.score)+'</b></div><p>'+esc(item.note)+'</p>'+
         [item.label,item.label2].filter(Boolean).map(label=>'<span class="correction-label" lang="'+(/[\u0900-\u097f]/.test(label)?'hi':'en')+'">'+esc(label)+'</span>').join('')+'</div>').join('')+'</div>';
+    const pdfHtml=review.url?'<div class="split-pane-pdf">'+(isImage?'<img src="'+esc(review.url)+'" alt="Submitted answer sheet">':'<object data="'+pdfSrc+'" type="application/pdf"><p style="padding:18px"><a class="btn primary" href="'+pdfSrc+'" target="_blank" rel="noopener">Open annotated PDF ↗</a></p></object>')+'</div>':'';
+    $('handwritingContent').innerHTML='<div class="card"><div class="head"><h2>'+esc(tr('handwriting'))+'</h2><div class="toolbar">'+(review.url?'<button class="btn '+(splitPdf?'active':'')+'" id="toggleSplit">'+esc(splitPdf?tr('splitOn'):tr('splitOff'))+'</button><a class="btn primary" href="'+esc(review.url)+'" target="_blank" rel="noopener">Open PDF ↗</a>':'')+'</div></div>'+
+      '<p class="muted-note">AI-assisted teacher-style review. Red ticks show accepted work, circles flag corrections, and G marks grace credit. Score: '+fmt(total.score)+'/'+total.max+'. Spelling suggestions carry no separate deduction.</p>'+
+      '<div class="toolbar">'+review.pages.map(p=>'<button class="btn small '+(p.page===page.page?'active':'')+'" data-review-page="'+p.page+'">Page '+p.page+'</button>').join('')+'</div></div>'+
+      (splitPdf&&review.url?'<div class="split-view">'+pdfHtml+notesHtml+'</div>':notesHtml);
+    if($('toggleSplit'))$('toggleSplit').onclick=()=>{splitPdf=!splitPdf;renderHandwriting()};
     document.querySelectorAll('[data-review-page]').forEach(b=>b.onclick=()=>{reviewPage=+b.dataset.reviewPage;renderHandwriting()});
+  }
+  function renderCards() {
+    const list=cardFilter==='all'?qs:cardFilter==='flagged'?qs.filter(q=>attempts[q.id]?.flagged):qs.filter(q=>!q.waiver&&q.score<q.max);
+    $('cardsContent').innerHTML='<div class="card"><div class="head"><h2>'+esc(tr('cards'))+'</h2><div class="toolbar"><button class="btn primary" id="printCards">'+esc(tr('print'))+'</button></div></div>'+
+      '<div class="toolbar">'+[['deductions',tr('wrongOnly')+' ('+errors.length+')'],['flagged',tr('flaggedOnly')+' ('+qs.filter(q=>attempts[q.id]?.flagged).length+')'],['all',tr('allQ')+' ('+qs.length+')']].map(([k,label])=>'<button class="btn small '+(cardFilter===k?'active':'')+'" data-card-filter="'+k+'">'+esc(label)+'</button>').join('')+'</div></div>'+
+      (list.length?'<div class="flash-grid">'+list.map(q=>{
+        const st=state(q), badgeCls=st==='zero'?'err':st==='partial'?'warn':'';
+        return '<article class="flash-card"><div class="flash-top"><b>Q'+q.id+' · '+esc(q.subject)+'</b><span class="flash-badge '+badgeCls+'">'+fmt(q.score)+'/'+q.max+'</span></div>'+
+          '<div class="tag">'+esc(q.chapter)+(q.tag?' · '+esc(q.tag):'')+'</div>'+
+          '<p><b>'+esc(q.prompt)+'</b></p>'+
+          '<p class="muted-note" style="margin:2px 0"><b>Your attempt:</b> '+esc(q.given)+'</p>'+
+          '<p style="font-size:14px">'+esc(q.note)+'</p>'+
+          '<details><summary style="cursor:pointer;color:var(--blue);font-size:14px;font-weight:600">Model answer</summary><div class="answer" style="margin-top:8px">'+esc(q.answer)+'</div></details>'+
+          '<div class="toolbar" style="margin-top:auto"><button class="btn small" data-flash-retry="'+q.id+'">Retry Q'+q.id+' →</button></div></article>';
+      }).join('')+'</div>':'<div class="card"><div class="empty">No questions match this card filter.</div></div>');
+    $('printCards').onclick=()=>window.print();
+    document.querySelectorAll('[data-card-filter]').forEach(b=>b.onclick=()=>{cardFilter=b.dataset.cardFilter;renderCards()});
+    document.querySelectorAll('[data-flash-retry]').forEach(b=>b.onclick=()=>{practiceId=+b.dataset.flashRetry;practiceSubject='all';practiceFilter='all';go('practice',true)});
   }
   let attempts={};
   const storageKey='class10-practice-'+data.number;
   try{attempts=JSON.parse(localStorage.getItem(storageKey)||'{}')||{}}catch(e){}
   function save(){try{localStorage.setItem(storageKey,JSON.stringify(attempts))}catch(e){}}
+  // --- 3-hour board exam timer ---
+  let timerTotalSec=180*60, timerRemainSec=180*60, timerElapsedSec=0, timerHandle=null;
+  const fmtClock=s=>{const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return [h,m,sec].map(v=>String(v).padStart(2,'0')).join(':')};
+  function updateClockDom(){
+    const c=$('examClock');if(c){c.textContent=fmtClock(timerRemainSec);c.classList.toggle('low',timerRemainSec<=600&&timerRemainSec>0);}
+    const p=$('examPace');if(p){const perQ=qs.length?timerElapsedSec/qs.length:0;p.textContent=tr('pace')+': '+Math.floor(perQ/60)+'m '+Math.floor(perQ%60)+'s / Q · Target '+(timerTotalSec/60/Math.max(qs.length,1)).toFixed(1)+'m / Q';}
+    const st=$('timerToggleBtn');if(st)st.textContent=timerHandle?tr('pause'):tr('start');
+  }
+  function stopTimer(){if(timerHandle){clearInterval(timerHandle);timerHandle=null;}updateClockDom();}
+  function saveTimerLog(msgEl){
+    const mins=Math.max(1,Math.round(timerElapsedSec/60));
+    const key='class10-timer-logs';
+    let logs=[];try{logs=JSON.parse(localStorage.getItem(key)||'[]')||[]}catch(e){}
+    const selfDone=Object.values(attempts).filter(a=>typeof a.selfScore==='number').length;
+    const selfSum=Object.values(attempts).reduce((acc,a)=>acc+(typeof a.selfScore==='number'?a.selfScore:0),0);
+    logs.unshift({date:new Date().toISOString().slice(0,10),paper:data.number,title:data.title,minutes:mins,targetMinutes:Math.round(timerTotalSec/60),score:selfDone?Number(selfSum.toFixed(2)):total.score,maximum:total.max,note:selfDone?'Self-graded retry':'Timed practice session'});
+    try{localStorage.setItem(key,JSON.stringify(logs.slice(0,50)))}catch(e){}
+    if(msgEl)msgEl.textContent='Logged '+mins+' min attempt for Paper '+data.number+'.';
+  }
   function renderPractice() {
-    let list=qs.filter(q=>q.subject===practiceSubject);
+    let list=qs.filter(q=>{
+      if(practiceSubject!=='all'&&q.subject!==practiceSubject)return false;
+      if(practiceFilter==='deductions')return !q.waiver&&q.score<q.max;
+      if(practiceFilter==='flagged')return Boolean(attempts[q.id]?.flagged);
+      return true;
+    });
+    const flaggedCount=qs.filter(q=>attempts[q.id]?.flagged).length;
+    const timerBar='<div class="timer-bar"><div><div class="timer-meta">'+esc(tr('timerTitle'))+'</div><div class="timer-clock" id="examClock">'+fmtClock(timerRemainSec)+'</div><div class="timer-meta" id="examPace"></div></div>'+
+      '<div class="toolbar"><button class="btn small" data-preset="30">30m</button><button class="btn small" data-preset="60">1h</button><button class="btn small" data-preset="180">3h</button><button class="btn small primary" id="timerToggleBtn">'+(timerHandle?esc(tr('pause')):esc(tr('start')))+'</button><button class="btn small" id="timerResetBtn">'+esc(tr('reset'))+'</button><button class="btn small" id="timerLogBtn">'+esc(tr('logTime'))+'</button></div><span class="timer-meta" id="timerMsg" style="width:100%"></span></div>';
+    const filterBar='<div class="subtabs">'+[['all','All subjects'],...subjects.map(s=>[s,s])].map(([val,label])=>'<button class="btn small '+(val===practiceSubject?'active':'')+'" data-practice-subject="'+esc(val)+'">'+esc(label)+'</button>').join('')+'</div>'+
+      '<div class="toolbar" style="margin-bottom:14px">'+[['all',tr('allQ')],['deductions',tr('wrongOnly')+' ('+errors.length+')'],['flagged',tr('flaggedOnly')+' ('+flaggedCount+')']].map(([k,label])=>'<button class="btn small '+(practiceFilter===k?'active':'')+'" data-pfilter="'+k+'">'+esc(label)+'</button>').join('')+'</div>';
+    if(!list.length){
+      $('practiceContent').innerHTML=timerBar+filterBar+'<div class="card"><div class="empty">No questions match this filter. Switch filter above to continue practicing.</div></div>';
+      bindTimerControls();bindPracticeFilters();return;
+    }
     if(!list.some(q=>q.id===practiceId))practiceId=list[0].id;
     const q=qs.find(x=>x.id===practiceId),a=attempts[q.id]||{};
-    $('practiceContent').innerHTML='<div class="subtabs">'+subjects.map(s=>'<button class="btn '+(s===practiceSubject?'active':'')+'" data-practice-subject="'+esc(s)+'">'+esc(s)+'</button>').join('')+'</div><div class="grid two"><div class="card"><h2>Question '+q.id+'</h2><p style="margin:12px 0">'+esc(q.prompt)+'</p>'+
+    const retryTotal=qs.reduce((acc,x)=>acc+(typeof attempts[x.id]?.selfScore==='number'?attempts[x.id].selfScore:0),0);
+    const retryCount=qs.filter(x=>typeof attempts[x.id]?.selfScore==='number').length;
+    $('practiceContent').innerHTML=timerBar+filterBar+'<div class="grid two"><div class="card"><div class="row" style="margin-bottom:8px"><h2>Question '+q.id+' · '+fmt(q.max)+'m</h2><button class="btn small '+(a.flagged?'flag-on':'')+'" id="flagBtn">'+(a.flagged?'★ '+esc(tr('flagged')):'☆ '+esc(tr('flag')))+'</button></div><div class="tag">'+esc(q.subject)+' · '+esc(q.chapter)+(q.tag?' · '+esc(q.tag):'')+'</div><p style="margin:12px 0">'+esc(q.prompt)+'</p>'+
       (data.documents?.length?'<p class="muted-note"><a href="'+esc(data.documents[0].url)+'" target="_blank" rel="noopener">Open the question paper for the complete question and options ↗</a></p>':'')+
       (q.options?q.options.map((o,i)=>'<label class="option"><input type="radio" name="choice" value="'+i+'" '+(a.choice===i?'checked':'')+'> '+esc(o)+'</label>').join(''):'<textarea id="written" placeholder="Write your answer">'+esc(a.written||'')+'</textarea>')+
-      '<div class="toolbar" style="margin-top:12px"><button class="btn primary" id="check">'+(q.options?'Check answer':'Show model answer')+'</button><button class="btn" id="clear">Clear</button></div><div id="practiceFeedback"></div></div><div class="card"><h2>'+esc(practiceSubject)+'</h2>'+grid(list,practiceId,'practice-q')+'</div></div>';
-    document.querySelectorAll('[data-practice-subject]').forEach(b=>b.onclick=()=>{practiceSubject=b.dataset.practiceSubject;practiceId=0;renderPractice()});
+      '<div class="toolbar" style="margin-top:12px"><button class="btn primary" id="check">'+(q.options?'Check answer':'Show model answer')+'</button><button class="btn" id="clear">Clear</button></div><div id="practiceFeedback"></div>'+
+      '<div class="self-grade"><span class="muted-note" style="margin:0">Self-grade retry:</span>'+[['full',q.max,'Full ('+fmt(q.max)+')'],['half',Number((q.max/2).toFixed(2)),'Partial ('+fmt(q.max/2)+')'],['zero',0,'Zero (0)']].map(([,val,lbl])=>'<button class="btn small '+(a.selfScore===val?'active':'')+'" data-self-score="'+val+'">'+lbl+'</button>').join('')+'</div></div>'+
+      '<div class="card"><div class="row" style="margin-bottom:8px"><h2>Questions ('+list.length+')</h2><span class="tag">Original: '+fmt(q.score)+'/'+fmt(q.max)+'</span></div>'+grid(list,practiceId,'practice-q')+
+      (retryCount?'<div class="notice">Retry self-scored: <b>'+fmt(retryTotal)+'</b> across <b>'+retryCount+'</b> question'+(retryCount===1?'':'s')+'.</div>':'<p class="muted-note">Self-grade answers or filter to wrong/partial questions to drill weak spots.</p>')+'</div></div>';
+    bindTimerControls();bindPracticeFilters();
     bindGrid('practice-q',id=>{practiceId=id;renderPractice()});
     const record=()=>attempts[q.id]||(attempts[q.id]={});
+    $('flagBtn').onclick=()=>{const r=record();r.flagged=!r.flagged;save();renderPractice()};
+    document.querySelectorAll('[data-self-score]').forEach(b=>b.onclick=()=>{const r=record();r.selfScore=+b.dataset.selfScore;save();renderPractice()});
     document.querySelectorAll('input[name=choice]').forEach(el=>el.onchange=()=>{let r=record();r.choice=+el.value;r.revealed=false;save();$('practiceFeedback').innerHTML=''});
     if($('written'))$('written').oninput=e=>{let r=record();r.written=e.target.value;r.revealed=false;save()};
-    function feedback(){let r=record();$('practiceFeedback').innerHTML=(q.options?'<div class="notice">'+(r.choice===q.correct?'Correct':'Incorrect')+'</div>':'<div class="notice">Compare your response with the model answer.</div>')+'<div class="answer">'+esc(q.answer)+'</div>'}
-    $('check').onclick=()=>{let r=record();if(q.options&&r.choice===undefined){$('practiceFeedback').innerHTML='<p>Select an option first.</p>';return}r.revealed=true;save();feedback()};
+    function feedback(){let r=record();$('practiceFeedback').innerHTML=(q.options?'<div class="notice">'+(r.choice===q.correct?'Correct!':'Incorrect — review the model answer below.')+'</div>':'<div class="notice">Compare your response with the model answer.</div>')+'<div class="answer">'+esc(q.answer)+'</div>'}
+    $('check').onclick=()=>{let r=record();if(q.options&&r.choice===undefined){$('practiceFeedback').innerHTML='<p>Select an option first.</p>';return}r.revealed=true;if(q.options)r.selfScore=r.choice===q.correct?q.max:0;save();feedback();if(q.options)renderPractice()};
     $('clear').onclick=()=>{delete attempts[q.id];save();renderPractice()};
     if(a.revealed)feedback();
   }
-  renderSummary();go('summary');
+  function bindPracticeFilters(){
+    document.querySelectorAll('[data-practice-subject]').forEach(b=>b.onclick=()=>{practiceSubject=b.dataset.practiceSubject;practiceId=0;renderPractice()});
+    document.querySelectorAll('[data-pfilter]').forEach(b=>b.onclick=()=>{practiceFilter=b.dataset.pfilter;practiceId=0;renderPractice()});
+  }
+  function bindTimerControls(){
+    updateClockDom();
+    document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{stopTimer();timerTotalSec=(+b.dataset.preset)*60;timerRemainSec=timerTotalSec;timerElapsedSec=0;updateClockDom()});
+    if($('timerToggleBtn'))$('timerToggleBtn').onclick=()=>{
+      if(timerHandle)return stopTimer();
+      timerHandle=setInterval(()=>{timerElapsedSec++;if(timerRemainSec>0)timerRemainSec--;if(timerRemainSec===0)stopTimer();updateClockDom()},1000);
+      updateClockDom();
+    };
+    if($('timerResetBtn'))$('timerResetBtn').onclick=()=>{stopTimer();timerRemainSec=timerTotalSec;timerElapsedSec=0;updateClockDom()};
+    if($('timerLogBtn'))$('timerLogBtn').onclick=()=>saveTimerLog($('timerMsg'));
+  }
+  renderSummary();
+  const params=new URLSearchParams(location.search);
+  const startTab=params.get('tab')||'summary';
+  const startQ=+params.get('q');
+  const startFilter=params.get('filter');
+  if(startFilter&&['all','deductions','flagged'].includes(startFilter))practiceFilter=startFilter;
+  if(startQ&&qs.some(q=>q.id===startQ)){practiceId=startQ;qSelected=startQ;keySelected=startQ;}
+  go(startTab);
 })();

@@ -1,0 +1,8 @@
+{
+  "name": "Class 10 Report Library",
+  "description": "Class 10 sample paper analytics and report library",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

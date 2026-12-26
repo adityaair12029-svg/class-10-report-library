@@ -5,85 +5,681 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#152641">
 <title>Class 10 Report Library</title>
+<meta name="description" content="Class 10 sample paper analytics and report library">
+<meta property="og:title" content="Class 10 Report Library">
+<meta property="og:description" content="Class 10 sample paper analytics and report library">
+<script>
+try{const t=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==='dark'?'#12293b':'#152641';}catch(e){}
+</script>
 <style>
-:root{--bg:#f3f5f9;--paper:#fff;--ink:#17263d;--muted:#596b82;--line:#dce4ee;--blue:#285ed2;--navy:#152641;--teal:#087e78;--soft:#eaf1ff;--shadow:0 3px 14px #182c4c0a}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,"Segoe UI",Arial,sans-serif}
-button,input,select{font:inherit}button,a,select{cursor:pointer}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #82a7ff;outline-offset:3px}
-.top{background:var(--paper);border-bottom:1px solid var(--line)}.top-inner{max-width:1240px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 22px}
-.brand{display:flex;align-items:center;gap:11px;font-weight:750;letter-spacing:-.03em;font-size:17px}.brand-icon{width:38px;height:38px;background:var(--navy);border-radius:11px;display:grid;place-items:center;color:white}.top-tag{color:var(--muted);font-size:13px;font-weight:650}
-main{max-width:1240px;margin:auto;padding:24px 22px 42px}.hero{position:relative;overflow:hidden;background:linear-gradient(115deg,#142542,#234478 65%,#2d58a0);border-radius:21px;padding:30px 34px;color:white;display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:180px}
-.hero:before{content:"";position:absolute;width:320px;height:320px;border-radius:50%;border:1px solid #ffffff20;right:-25px;top:-100px;box-shadow:0 0 0 35px #ffffff09,0 0 0 70px #ffffff07;pointer-events:none}
-.eyebrow{font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.15em;color:#b9cef5}.hero h1{font-size:clamp(30px,5vw,48px);line-height:1.12;letter-spacing:-.055em;margin:7px 0}.hero p{max-width:650px;margin:0;color:#d7e5fb}.hero-ring{position:relative;flex:0 0 116px;width:116px;height:116px}
-.grid{display:grid;gap:15px}.metrics{grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 0}.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:20px;min-width:0}
-.label,small,.muted{color:var(--muted)}.label{font-size:13px;font-weight:650}.metric-value{font-size:32px;font-weight:760;letter-spacing:-.05em;line-height:1.25;color:var(--navy);margin:4px 0}.metric-value span{font-size:16px;color:var(--muted);letter-spacing:0;font-weight:600}
-.analytics{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);margin-bottom:24px}.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}h2{font-size:23px;letter-spacing:-.035em;margin:0 0 10px}h3{font-size:17px;letter-spacing:-.025em;margin:0 0 5px}.tag{display:inline-flex;align-items:center;background:var(--soft);color:var(--blue);font-size:12px;font-weight:700;border-radius:99px;padding:4px 10px}
-.chart{width:100%;display:block;margin-top:8px}.chart text{font:12px Inter,"Segoe UI",Arial,sans-serif;fill:var(--muted)}.chart .gridline{stroke:#e2e8f1;stroke-width:1}.chart .bar{fill:var(--blue)}.chart .bar:hover{fill:var(--teal)}
-.subject-row{margin:15px 0}.subject-row .row{font-size:14px;margin-bottom:7px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.track{height:9px;background:#e7edf5;border-radius:8px;overflow:hidden}.fill{height:100%;border-radius:8px;background:var(--blue)}.legend{font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center}.dot{height:10px;width:10px;border-radius:3px;background:var(--blue)}
-.collection{margin-top:8px}.toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:14px 0}.toolbar input,.toolbar select{background:white;border:1px solid #cbd6e4;border-radius:10px;padding:10px 12px;color:var(--ink);min-width:0}.toolbar input{flex:1;min-width:190px}.toolbar select{max-width:100%}
-.report-list{display:grid;gap:10px}.report{display:grid;grid-template-columns:54px minmax(0,1fr) 120px auto;align-items:center;gap:16px;background:white;border:1px solid var(--line);border-radius:15px;padding:16px 18px;box-shadow:var(--shadow)}
-.paper-number{width:48px;height:48px;border:1px solid #cbdafb;background:#eef3ff;color:var(--blue);display:grid;place-items:center;border-radius:12px;font-size:19px;font-weight:750;letter-spacing:-.04em}.report-title{font-size:17px;font-weight:700;letter-spacing:-.02em;margin:0}.report-meta{font-size:13px;color:var(--muted);margin:3px 0 0}.report-score{font-size:20px;font-weight:750;letter-spacing:-.04em}.report-score small{font-size:13px;font-weight:600;letter-spacing:0}.report .track{margin-top:5px;height:6px}
-.actions{display:flex;gap:8px;align-items:center}.btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid #c9d4e3;background:white;color:var(--ink);border-radius:9px;padding:8px 12px;font-size:13px;font-weight:650;white-space:nowrap}.btn.primary{background:var(--blue);border-color:var(--blue);color:white}.btn:hover{filter:brightness(.96)}
-.empty{padding:22px;background:white;border-radius:14px;color:var(--muted);border:1px solid var(--line)}footer{max-width:1240px;margin:auto;padding:0 22px 20px;font-size:12px;color:var(--muted)}#message{min-height:20px;font-size:13px;color:var(--teal)}
-@media(max-width:850px){.analytics{grid-template-columns:1fr}.report{grid-template-columns:48px minmax(0,1fr) 100px}.actions{grid-column:2/-1}.hero{padding:24px}.card{padding:17px}}
-@media(max-width:580px){main{padding:14px 12px 24px}.top-inner{padding:10px 14px}.top-tag{display:none}.hero{padding:19px 16px;gap:8px;border-radius:15px}.hero-ring{width:76px;height:76px;flex-basis:76px}.hero p{font-size:13px}.metrics{gap:8px}.metric{padding:10px 8px}.metric-value{font-size:22px}.metric .label,.metric small{font-size:11px}.report{grid-template-columns:42px minmax(0,1fr);gap:10px;padding:13px}.paper-number{width:40px;height:40px}.report-score-wrap{grid-column:2}.actions{grid-column:2}.toolbar select{flex:1}.chart{min-height:130px}}
-@media(prefers-reduced-motion:no-preference){.btn,.bar{transition:background .15s,fill .15s}}
-:root{--bg:#f0f1f4;--paper:#fafafa;--ink:#202a35;--muted:#626b76;--line:#dce0e5;--blue:#008dc4;--navy:#087ea9;--soft:#e1f2fa;--shadow:0 2px 10px #273b4b0a}
-.top{background:#c5eaf8;border-color:#b8e1f1}.hero{background:radial-gradient(ellipse at 75% 20%,#ffffff30 0 10%,transparent 10.3%),linear-gradient(110deg,#deeff8,#9eddf6);color:var(--ink);border-radius:18px}.hero p,.eyebrow{color:#376078}.brand-icon{background:#008dc4}.card,.report{border-radius:18px}.paper-number{background:#e1f2fa;border-color:#b9ddec}.hero:before{border-color:#ffffff70;box-shadow:0 0 0 35px #ffffff18,0 0 0 70px #ffffff12}
+:root{--bg:#f0f1f4;--paper:#fafafa;--ink:#202a35;--muted:#626b76;--line:#dce0e5;--blue:#008dc4;--navy:#087ea9;--teal:#087e78;--soft:#e1f2fa;--shadow:0 2px 10px #273b4b0a;--hero-ring-track:#ffffffa0;--hero-ring-sub:#376078;--chart-grid:#e2e8f1;--track-bg:#e7edf5;--btn-bg:#ffffff;--btn-border:#c9d4e3;--input-bg:#ffffff;--input-border:#cbd6e4;--warn-bg:#fef3c7;--warn-fg:#92400e;--err-bg:#fee2e2;--err-fg:#991b1b;--ok-bg:#dcfce7;--ok-fg:#166534}
+[data-theme="dark"]{color-scheme:dark;--bg:#0f1722;--paper:#16202e;--ink:#e6edf5;--muted:#9ab0c7;--line:#253447;--blue:#38bdf8;--navy:#7dd3fc;--teal:#2dd4bf;--soft:#17324a;--shadow:0 2px 12px #00000040;--hero-ring-track:#ffffff24;--hero-ring-sub:#9fc8e0;--chart-grid:#263649;--track-bg:#243346;--btn-bg:#1c2939;--btn-border:#32455d;--input-bg:#121b27;--input-border:#32455d;--warn-bg:#422c0c;--warn-fg:#fde68a;--err-bg:#451a1d;--err-fg:#fecaca;--ok-bg:#143a2b;--ok-fg:#a7f3d0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,"Segoe UI",Arial,sans-serif}
+button,input,select,textarea{font:inherit}
+button,a,select{cursor:pointer}
+a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
+.top{background:#c5eaf8;border-bottom:1px solid #b8e1f1}
+[data-theme="dark"] .top{background:#12293b;border-color:#223e54}
+.top-inner{max-width:1240px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 22px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:750;letter-spacing:-.03em;font-size:17px}
+.brand-icon{width:38px;height:38px;background:#008dc4;border-radius:11px;display:grid;place-items:center;color:#fff}
+[data-theme="dark"] .brand-icon{background:#0284c7}
+.top-right{display:flex;align-items:center;gap:10px}
+.top-tag{color:var(--muted);font-size:13px;font-weight:650}
+.lang-select,.theme-toggle{display:inline-flex;align-items:center;gap:6px;border:1px solid #85bcd1;background:#ffffff90;color:var(--ink);border-radius:9px;padding:6px 10px;font-size:13px;font-weight:650;white-space:nowrap}
+.theme-toggle svg{width:16px;height:16px;flex:0 0 16px}
+.theme-toggle:hover,.lang-select:hover{background:#e2f5fc}
+[data-theme="dark"] .theme-toggle,[data-theme="dark"] .lang-select{background:#1c384e;border-color:#345a75;color:var(--ink)}
+[data-theme="dark"] .theme-toggle:hover{background:#234661}
+.hub-nav{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+.hub-nav-inner{max-width:1240px;margin:auto;display:flex;gap:4px;overflow-x:auto;padding:0 18px}
+.hub-nav button{background:none;border:0;border-bottom:3px solid transparent;padding:13px 16px;font-size:14px;font-weight:650;color:var(--muted);white-space:nowrap}
+.hub-nav button.active{color:var(--blue);border-color:var(--blue)}
+.hub-nav button:hover{color:var(--ink)}
+main{max-width:1240px;margin:auto;padding:22px 22px 44px}
+section[hidden]{display:none!important}
+.hero{position:relative;overflow:hidden;background:radial-gradient(ellipse at 75% 20%,#ffffff30 0 10%,transparent 10.3%),linear-gradient(110deg,#deeff8,#9eddf6);border-radius:18px;padding:28px 32px;color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:170px}
+[data-theme="dark"] .hero{background:radial-gradient(ellipse at 75% 20%,#38bdf81f 0 12%,transparent 12.3%),linear-gradient(110deg,#122b40,#194462)}
+.hero:before{content:"";position:absolute;width:320px;height:320px;border-radius:50%;border:1px solid #ffffff70;right:-25px;top:-100px;box-shadow:0 0 0 35px #ffffff18,0 0 0 70px #ffffff12;pointer-events:none}
+[data-theme="dark"] .hero:before{border-color:#7dd3fc24;box-shadow:0 0 0 35px #7dd3fc0b,0 0 0 70px #7dd3fc07}
+.eyebrow{font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.15em;color:#376078}
+[data-theme="dark"] .eyebrow,[data-theme="dark"] .hero p{color:#9fc8e0}
+.hero h1{font-size:clamp(28px,4.6vw,44px);line-height:1.12;letter-spacing:-.045em;margin:6px 0}
+.hero p{max-width:650px;margin:0;color:#376078}
+.hero-ring{position:relative;flex:0 0 116px;width:116px;height:116px}
+.grid{display:grid;gap:15px}
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:20px;min-width:0}
+.label,small,.muted{color:var(--muted)}
+.label{font-size:13px;font-weight:650}
+.metric-value{font-size:30px;font-weight:760;letter-spacing:-.04em;line-height:1.25;color:var(--navy);margin:4px 0}
+.metric-value span{font-size:15px;color:var(--muted);letter-spacing:0;font-weight:600}
+.analytics{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);margin-bottom:22px}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+h2{font-size:21px;letter-spacing:-.03em;margin:0 0 8px}
+h3{font-size:16px;letter-spacing:-.02em;margin:0 0 4px}
+.tag{display:inline-flex;align-items:center;background:var(--soft);color:var(--blue);font-size:12px;font-weight:700;border-radius:99px;padding:4px 10px}
+.badge{display:inline-flex;align-items:center;border-radius:99px;padding:3px 9px;font-size:12px;font-weight:700}
+.badge.ok{background:var(--ok-bg);color:var(--ok-fg)}
+.badge.warn{background:var(--warn-bg);color:var(--warn-fg)}
+.badge.err{background:var(--err-bg);color:var(--err-fg)}
+.badge.neutral{background:var(--soft);color:var(--blue)}
+.chart{width:100%;display:block;margin-top:8px}
+.chart text{font:12px Inter,"Segoe UI",Arial,sans-serif;fill:var(--muted)}
+.chart .gridline{stroke:var(--chart-grid);stroke-width:1}
+.chart .targetline{stroke:#f59e0b;stroke-width:1.6;stroke-dasharray:5 5}
+.chart .bar{fill:var(--blue)}
+.chart .bar:hover{fill:var(--teal)}
+.subject-row{margin:14px 0}
+.subject-row .row{font-size:14px;margin-bottom:6px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.track{height:9px;background:var(--track-bg);border-radius:8px;overflow:hidden}
+.fill{height:100%;border-radius:8px;background:var(--blue)}
+.legend{font-size:12px;color:var(--muted);display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.dot{height:10px;width:10px;border-radius:3px;background:var(--blue);display:inline-block;margin-right:6px}
+.dot.target{background:#f59e0b}
+.toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:12px 0}
+.toolbar input,.toolbar select,.field input,.field select,.field textarea{background:var(--input-bg);border:1px solid var(--input-border);border-radius:10px;padding:9px 12px;color:var(--ink);min-width:0}
+.toolbar input[type=search]{flex:1;min-width:190px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:13px}
+.field label{font-size:13px;font-weight:650;color:var(--ink)}
+.field input[type=file]{padding:8px}
+.field textarea{min-height:76px;resize:vertical}
+.report-list{display:grid;gap:10px}
+.report{display:grid;grid-template-columns:52px minmax(0,1fr) 128px auto;align-items:center;gap:16px;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:15px 18px;box-shadow:var(--shadow)}
+.paper-number{width:46px;height:46px;border:1px solid #b9ddec;background:#e1f2fa;color:#008dc4;display:grid;place-items:center;border-radius:12px;font-size:18px;font-weight:750}
+[data-theme="dark"] .paper-number{background:#17324a;border-color:#285478;color:var(--blue)}
+.report-title{font-size:16px;font-weight:700;margin:0}
+.report-meta{font-size:13px;color:var(--muted);margin:3px 0 0}
+.report-score{font-size:19px;font-weight:750}
+.report-score small{font-size:13px;font-weight:600}
+.report .track{margin-top:5px;height:6px}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px;font-weight:650;white-space:nowrap}
+.btn.primary{background:#008dc4;border-color:#008dc4;color:#fff}
+[data-theme="dark"] .btn.primary{background:#0284c7;border-color:#0284c7}
+.btn.danger{border-color:#f87171;color:#b91c1c}
+[data-theme="dark"] .btn.danger{color:#fca5a5}
+.btn.small{padding:6px 10px;font-size:12px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn:hover:not(:disabled){filter:brightness(.97)}
+[data-theme="dark"] .btn:hover:not(:disabled){filter:brightness(1.12)}
+.empty{padding:22px;background:var(--paper);border-radius:14px;color:var(--muted);border:1px dashed var(--line)}
+.status-box{margin-top:12px;padding:12px 14px;border-radius:10px;font-size:14px;background:var(--soft);color:var(--ink)}
+.status-box.err{background:var(--err-bg);color:var(--err-fg)}
+.status-box.ok{background:var(--ok-bg);color:var(--ok-fg)}
+.chapter-item{border-top:1px solid var(--line);padding:13px 0;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:14px;align-items:center}
+.chapter-item:first-child{border-top:0}
+.mistake-card{background:var(--paper);border:1px solid var(--line);border-radius:15px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.mistake-card textarea{width:100%;min-height:58px;background:var(--input-bg);border:1px solid var(--input-border);border-radius:9px;padding:8px 10px;color:var(--ink);margin-top:8px;font-size:13px}
+.answer-box{background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:8px;white-space:pre-line;font-size:14px}
+.clock-big{font-size:clamp(34px,6vw,52px);font-weight:760;font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin:8px 0}
+.clock-big.low{color:#b91c1c}
+[data-theme="dark"] .clock-big.low{color:#f87171}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+footer{max-width:1240px;margin:auto;padding:0 22px 24px;font-size:12px;color:var(--muted)}
+#message{min-height:20px;font-size:13px;color:var(--teal);margin-top:8px}
+@media(max-width:900px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics,.two{grid-template-columns:1fr}.report{grid-template-columns:48px minmax(0,1fr) 100px}.actions{grid-column:2/-1}.chapter-item{grid-template-columns:1fr}}
+@media(max-width:580px){main{padding:14px 12px 28px}.top-inner{padding:10px 12px}.top-tag{display:none}.hero{padding:18px 16px;gap:10px}.hero-ring{width:80px;height:80px;flex-basis:80px}.metric-value{font-size:24px}.report{grid-template-columns:42px minmax(0,1fr);gap:10px;padding:13px}.report-score-wrap,.actions{grid-column:2}}
 </style>
 </head>
 <body>
 <header class="top"><div class="top-inner">
-<a class="brand" href="./index.html"><span class="brand-icon"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 20h18M6 17v-5m6 5V7m6 10V3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></span>Study Analytics</a>
-<span class="top-tag">Class 10 · Practice workspace</span>
+  <a class="brand" href="./index.html"><span class="brand-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 20h18M6 17v-5m6 5V7m6 10V3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></span><span data-i18n="brand">Study Analytics</span></a>
+  <div class="top-right">
+    <span class="top-tag" data-i18n="tagline">Class 10 · Practice workspace</span>
+    <select id="langSelect" class="lang-select" aria-label="Interface language">
+      <option value="en">EN</option>
+      <option value="hi">EN + हिंदी</option>
+      <option value="hinglish">Hinglish</option>
+    </select>
+    <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to dark mode" aria-pressed="false"></button>
+  </div>
 </div></header>
+
+<nav class="hub-nav" aria-label="Workspace sections">
+  <div class="hub-nav-inner" id="hubTabs">
+    <button data-hub="library" class="active" data-i18n="tabLibrary">Library</button>
+    <button data-hub="checker" data-i18n="tabChecker">AI Paper Checker</button>
+    <button data-hub="chapters" data-i18n="tabChapters">Weak Chapters</button>
+    <button data-hub="mistakes" data-i18n="tabMistakes">Mistake Notebook</button>
+    <button data-hub="timer" data-i18n="tabTimer">Exam Timer & Logs</button>
+    <button data-hub="backup" data-i18n="tabBackup">Backup & Goal</button>
+  </div>
+</nav>
+
 <main>
-<section class="hero" aria-labelledby="heroTitle"><div><div class="eyebrow">Class 10 · Sample papers</div><h1 id="heroTitle">Report Library</h1><p>Track your practice results, explore chapter performance and revisit every solution in one place.</p></div>
-<svg class="hero-ring" viewBox="0 0 120 120" role="img" id="heroRing" aria-label="Overall score percentage"></svg></section>
-<section class="grid metrics" aria-label="Library metrics" id="metrics"></section>
-<section class="grid analytics" aria-label="Performance analytics">
-<article class="card"><div class="section-head"><h2>Paper performance</h2><span class="tag">Score %</span></div><p class="muted" style="margin:0;font-size:13px">Recent papers in sequence</p><svg id="performance" class="chart" viewBox="0 0 570 230" role="img" aria-label="Recent paper scores"></svg><div class="legend"><i class="dot"></i>Percentage of available marks</div></article>
-<article class="card"><h2>Subject breakdown</h2><p class="muted" style="margin:0;font-size:13px">Combined section scores</p><div id="subjects"></div></article>
-</section>
-<section class="collection"><div class="section-head"><h2>All reports</h2><span class="tag" id="count"></span></div>
-<div class="toolbar"><input id="search" type="search" placeholder="Search title, paper number or chapter" aria-label="Search reports"><select id="subject" aria-label="Filter by subject"><option value="">All subjects</option></select><select id="chapter" aria-label="Filter by chapter"><option value="">All chapters</option></select><select id="sort" aria-label="Sort by paper number"><option value="asc">Paper number ↑</option><option value="desc">Paper number ↓</option></select></div>
-<div class="report-list" id="reports"></div><p id="message" role="status" aria-live="polite"></p></section>
+  <!-- LIBRARY TAB -->
+  <section id="hub-library">
+    <section class="hero" aria-labelledby="heroTitle">
+      <div>
+        <div class="eyebrow" data-i18n="eyebrow">Class 10 · Sample papers</div>
+        <h1 id="heroTitle" data-i18n="heroTitle">Report Library</h1>
+        <p data-i18n="heroDesc">Check new PDFs with AI, track repeated weak chapters, drill mistakes, time mock attempts, and revisit every solution in one place.</p>
+      </div>
+      <svg class="hero-ring" viewBox="0 0 120 120" role="img" id="heroRing" aria-label="Overall score percentage"></svg>
+    </section>
+
+    <section class="grid metrics" id="metrics"></section>
+
+    <section class="grid analytics">
+      <article class="card">
+        <div class="section-head"><h2 data-i18n="paperPerf">Paper performance</h2><span class="tag" id="targetTag">Target 85%</span></div>
+        <p class="muted" style="margin:0;font-size:13px" data-i18n="paperPerfSub">Recent papers in sequence</p>
+        <svg id="performance" class="chart" viewBox="0 0 570 230" role="img" aria-label="Recent paper scores"></svg>
+        <div class="legend"><span><i class="dot"></i><span data-i18n="legendScore">Percentage of marks</span></span><span><i class="dot target"></i><span data-i18n="legendTarget">Target goal</span></span></div>
+      </article>
+      <article class="card">
+        <h2 data-i18n="subjectBreak">Subject breakdown</h2>
+        <p class="muted" style="margin:0;font-size:13px" data-i18n="subjectBreakSub">Combined section scores across all papers</p>
+        <div id="subjects"></div>
+      </article>
+    </section>
+
+    <section>
+      <div class="section-head"><h2 data-i18n="allReports">All reports</h2><span class="tag" id="count"></span></div>
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Search title, paper number or chapter" aria-label="Search reports">
+        <select id="subject" aria-label="Filter by subject"><option value="">All subjects</option></select>
+        <select id="chapter" aria-label="Filter by chapter"><option value="">All chapters</option></select>
+        <select id="sort" aria-label="Sort by paper number"><option value="asc">Paper number ↑</option><option value="desc">Paper number ↓</option></select>
+        <button class="btn primary" id="quickCheckBtn" data-i18n="checkNewPaper">+ Check new PDF</button>
+      </div>
+      <div class="report-list" id="reports"></div>
+      <p id="message" role="status" aria-live="polite"></p>
+    </section>
+  </section>
+
+  <!-- AI PAPER CHECKER TAB -->
+  <section id="hub-checker" hidden>
+    <div class="card">
+      <div class="section-head"><h2 data-i18n="checkerTitle">AI Paper Checker</h2><span class="tag">Board-style grading</span></div>
+      <p class="muted" style="margin:0 0 16px" data-i18n="checkerDesc">Upload your Question Paper and Handwritten Answer Sheet (PDF or photo). Gemini analyzes every question, awards step-wise marks, writes model answers, and adds the complete report straight to your library.</p>
+      <form id="checkerForm">
+        <div class="grid two">
+          <div class="field">
+            <label for="qPaperFile">Question Paper (PDF / PNG / JPG) *</label>
+            <input id="qPaperFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required>
+          </div>
+          <div class="field">
+            <label for="aSheetFile">Handwritten Answer Sheet (PDF / PNG / JPG) *</label>
+            <input id="aSheetFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required>
+          </div>
+        </div>
+        <div class="grid two">
+          <div class="field">
+            <label for="paperTitleInput">Paper Title (optional)</label>
+            <input id="paperTitleInput" type="text" placeholder="e.g. Class 10 Maths Sample Paper 01">
+          </div>
+          <div class="field">
+            <label for="paperSubjectInput">Subject (optional)</label>
+            <input id="paperSubjectInput" type="text" placeholder="e.g. Science, Mathematics, Hindi (A), English">
+          </div>
+        </div>
+        <div class="grid two">
+          <div class="field">
+            <label for="paperScopeInput">Scope</label>
+            <input id="paperScopeInput" type="text" value="Full syllabus">
+          </div>
+          <div class="field">
+            <label for="feedbackLangSelect">Feedback Language</label>
+            <select id="feedbackLangSelect">
+              <option value="en">English (Hindi answers in Devanagari)</option>
+              <option value="hi">Hindi (हिन्दी)</option>
+              <option value="hinglish">Hinglish (friendly teacher style)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="graceNoteInput">Exemption / Grace Rules (optional)</label>
+          <textarea id="graceNoteInput" placeholder="e.g. Give full grace marks for Carbon chapter questions or any skipped topic."></textarea>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn primary" id="checkSubmitBtn">Analyze & Grade Paper</button>
+          <button type="reset" class="btn">Clear form</button>
+        </div>
+      </form>
+      <div id="checkerStatus"></div>
+    </div>
+  </section>
+
+  <!-- WEAK CHAPTERS TAB -->
+  <section id="hub-chapters" hidden>
+    <div class="card">
+      <div class="section-head"><h2 data-i18n="chaptersTitle">Cross-Paper Weak Chapters</h2><span class="tag" id="chapterProgressTag">0 revised</span></div>
+      <p class="muted" style="margin:0 0 12px" data-i18n="chaptersDesc">Combined marks for every chapter across all your reviewed papers. Mark chapters as revised or needing practice.</p>
+      <div class="toolbar">
+        <select id="chapFilter">
+          <option value="all">All chapters</option>
+          <option value="weak">Needs focus (&lt;60%)</option>
+          <option value="mid">Improving (60–84%)</option>
+          <option value="strong">Strong (≥85%)</option>
+          <option value="practice">Marked: Needs practice</option>
+          <option value="revised">Marked: Revised</option>
+        </select>
+        <input id="chapSearch" type="search" placeholder="Search chapter or subject">
+      </div>
+      <div id="chaptersList"></div>
+    </div>
+  </section>
+
+  <!-- MISTAKE NOTEBOOK TAB -->
+  <section id="hub-mistakes" hidden>
+    <div class="card" style="margin-bottom:16px">
+      <div class="section-head"><h2 data-i18n="mistakesTitle">Mistake Notebook</h2><span class="tag" id="mistakeCountTag">0 mistakes</span></div>
+      <p class="muted" style="margin:0 0 10px" data-i18n="mistakesDesc">Every wrong or partial-mark question from all papers. Add your personal takeaway notes and jump right into retry mode.</p>
+      <div class="toolbar">
+        <select id="mPaperFilter"><option value="">All papers</option></select>
+        <select id="mTagFilter">
+          <option value="">All error types</option>
+          <option value="Concept">Concept</option>
+          <option value="Calculation">Calculation</option>
+          <option value="Incomplete">Incomplete</option>
+          <option value="Blank part">Blank part</option>
+          <option value="Other">Other</option>
+        </select>
+        <input id="mSearch" type="search" placeholder="Search question, chapter or note">
+      </div>
+    </div>
+    <div id="mistakesList"></div>
+  </section>
+
+  <!-- EXAM TIMER & LOGS TAB -->
+  <section id="hub-timer" hidden>
+    <div class="grid two">
+      <div class="card">
+        <h2>3-Hour Board Exam Timer</h2>
+        <p class="muted" style="margin:0">Time your sample paper practice like a real board exam.</p>
+        <div class="clock-big" id="hubClock">03:00:00</div>
+        <div class="toolbar">
+          <button class="btn small" data-hpreset="30">30m</button>
+          <button class="btn small" data-hpreset="60">1h</button>
+          <button class="btn small" data-hpreset="120">2h</button>
+          <button class="btn small" data-hpreset="180">3h</button>
+        </div>
+        <div class="toolbar">
+          <button class="btn primary" id="hubTimerToggle">Start</button>
+          <button class="btn" id="hubTimerReset">Reset</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Log Timed Attempt</h2>
+        <form id="logAttemptForm">
+          <div class="field"><label for="logPaperSel">Paper</label><select id="logPaperSel"></select></div>
+          <div class="grid two">
+            <div class="field"><label for="logMins">Duration (minutes)</label><input id="logMins" type="number" min="1" max="360" value="180" required></div>
+            <div class="field"><label for="logScore">Score achieved</label><input id="logScore" type="number" min="0" step="0.5" placeholder="e.g. 68" required></div>
+          </div>
+          <div class="field"><label for="logNote">Takeaway / note</label><input id="logNote" type="text" placeholder="e.g. Finished 10 mins early, revised Physics"></div>
+          <button class="btn primary" type="submit">Save attempt log</button>
+        </form>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div class="section-head"><h2>Attempt History</h2><span class="tag" id="logCountTag">0 sessions</span></div>
+      <div class="table-wrap" id="logsTable"></div>
+    </div>
+  </section>
+
+  <!-- BACKUP & GOAL TAB -->
+  <section id="hub-backup" hidden>
+    <div class="grid two">
+      <div class="card">
+        <h2>Target Score Goal</h2>
+        <p class="muted" style="margin:0 0 12px">Shown as the dashed goal line on your Paper Performance chart.</p>
+        <div class="toolbar">
+          <input id="targetInput" type="number" min="40" max="100" value="85" style="width:110px">
+          <span>%</span>
+          <button class="btn primary" id="saveTargetBtn">Save goal</button>
+        </div>
+        <p id="targetMsg" class="muted" style="font-size:13px"></p>
+      </div>
+      <div class="card">
+        <h2>Full Browser Backup</h2>
+        <p class="muted" style="margin:0 0 12px">Export all practice attempts, mistake notes, chapter statuses, timer logs, and preferences as JSON.</p>
+        <div class="toolbar">
+          <button class="btn primary" id="exportBackupBtn">Export JSON Backup</button>
+          <label class="btn" style="position:relative;overflow:hidden">Import Backup<input type="file" id="importBackupInput" accept="application/json" hidden></label>
+        </div>
+        <p id="backupMsg" class="muted" style="font-size:13px"></p>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Import Report JSON</h2>
+      <p class="muted" style="margin:0 0 12px">Add a previously exported or externally generated report JSON straight into your library.</p>
+      <div class="toolbar">
+        <input type="file" id="importReportInput" accept="application/json">
+      </div>
+      <div id="importReportMsg"></div>
+    </div>
+  </section>
 </main>
-<footer>Class 10 Report Library · Scores reflect the reviewed answer sheets. Practice entries are stored in the current browser.</footer>
+
+<footer data-i18n="footer">Class 10 Report Library · Scores reflect the reviewed answer sheets. Practice entries, notes, and logs are saved in this browser; AI-checked reports are saved on the server.</footer>
+
 <script>
-const data=__REPORT_DATA__;
+const staticData=__REPORT_DATA__;
+let data=staticData.map(r=>({...r,source:'builtin',questions:r.questions||[]}));
 const el=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=n=>Number(n.toFixed(2)).toString();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(Number(n||0).toFixed(2)).toString();
 const pct=(n,m)=>m?100*n/m:0;
-const score=data.reduce((a,r)=>a+r.score,0),max=data.reduce((a,r)=>a+r.maximum,0),overall=pct(score,max);
-const areas=[...new Set(data.flatMap(r=>[r.subject,...(r.areas||[]),...(r.sections||[]).map(s=>s.name)]))].sort();
-const chapters=[...new Set(data.flatMap(r=>r.chapters||[]))].sort();
-for(const [id,values] of [['subject',areas],['chapter',chapters]]) for(const v of values){const o=document.createElement('option');o.value=v;o.textContent=v;el(id).append(o)}
-el('heroRing').innerHTML='<circle cx="60" cy="60" r="48" fill="none" stroke="#ffffffa0" stroke-width="9"/><circle cx="60" cy="60" r="48" fill="none" stroke="#008dc4" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+(3.01593*overall)+' 301.593" transform="rotate(-90 60 60)"/><text x="60" y="60" text-anchor="middle" fill="#202a35" font-size="23" font-weight="700">'+overall.toFixed(1)+'%</text><text x="60" y="77" text-anchor="middle" fill="#376078" font-size="10">Overall</text>';
-el('metrics').innerHTML=[['Reports',data.length,'Papers reviewed'],['Total marks',fmt(score)+' <span>/ '+fmt(max)+'</span>','Across all reports'],['Subjects',new Set(data.flatMap(r=>(r.sections||[]).map(s=>s.name).length?(r.sections||[]).map(s=>s.name):[r.subject])).size,'Areas covered']].map(([l,v,d])=>'<article class="card metric"><div class="label">'+l+'</div><div class="metric-value">'+v+'</div><small>'+d+'</small></article>').join('');
+const reportHref=(r,extra='')=>r.source==='builtin'?'reports/'+encodeURIComponent(r.number)+'.html'+extra:'report.html?paper='+encodeURIComponent(r.number)+(extra?'&'+extra.replace(/^\?/,''):'');
+
+// Storage helpers
+const readJson=(k,fb)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):fb}catch(e){return fb}};
+const writeJson=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+
+let targetPct=Number(localStorage.getItem('class10-target-pct'))||85;
+let chapterStatus=readJson('class10-chapter-status',{});
+let mistakeNotes=readJson('class10-mistake-notes',{});
+let timerLogs=readJson('class10-timer-logs',[]);
+
+// i18n
+const I18N={
+  en:{brand:'Study Analytics',tagline:'Class 10 · Practice workspace',tabLibrary:'Library',tabChecker:'AI Paper Checker',tabChapters:'Weak Chapters',tabMistakes:'Mistake Notebook',tabTimer:'Exam Timer & Logs',tabBackup:'Backup & Goal',eyebrow:'Class 10 · Sample papers',heroTitle:'Report Library',heroDesc:'Check new PDFs with AI, track repeated weak chapters, drill mistakes, time mock attempts, and revisit every solution in one place.',paperPerf:'Paper performance',paperPerfSub:'Recent papers in sequence',legendScore:'Percentage of marks',legendTarget:'Target goal',subjectBreak:'Subject breakdown',subjectBreakSub:'Combined section scores across all papers',allReports:'All reports',checkNewPaper:'+ Check new PDF',checkerTitle:'AI Paper Checker',checkerDesc:'Upload your Question Paper and Handwritten Answer Sheet (PDF or photo). Gemini analyzes every question, awards step-wise marks, writes model answers, and adds the complete report straight to your library.',chaptersTitle:'Cross-Paper Weak Chapters',chaptersDesc:'Combined marks for every chapter across all your reviewed papers. Mark chapters as revised or needing practice.',mistakesTitle:'Mistake Notebook',mistakesDesc:'Every wrong or partial-mark question from all papers. Add your personal takeaway notes and jump right into retry mode.',footer:'Class 10 Report Library · Scores reflect the reviewed answer sheets. Practice entries, notes, and logs are saved in this browser; AI-checked reports are saved on the server.'},
+  hi:{brand:'स्टडी एनालिटिक्स',tagline:'कक्षा 10 · अभ्यास कार्यक्षेत्र',tabLibrary:'लाइब्रेरी',tabChecker:'AI कॉपी चेकर',tabChapters:'कमज़ोर अध्याय',tabMistakes:'गलती नोटबुक',tabTimer:'परीक्षा टाइमर',tabBackup:'बैकअप और लक्ष्य',eyebrow:'कक्षा 10 · सैंपल पेपर',heroTitle:'रिपोर्ट लाइब्रेरी',heroDesc:'नए PDF AI से जाँचें, कमज़ोर अध्यायों को ट्रैक करें, गलतियों का दोबारा अभ्यास करें और सभी हल एक जगह देखें।',paperPerf:'पेपर प्रदर्शन',paperPerfSub:'क्रम के अनुसार पेपर अंक',legendScore:'प्रतिशत अंक',legendTarget:'लक्ष्य स्कोर',subjectBreak:'विषय विश्लेषण',subjectBreakSub:'सभी पेपर के संयुक्त अनुभाग अंक',allReports:'सभी रिपोर्ट',checkNewPaper:'+ नया PDF जाँचें',checkerTitle:'AI कॉपी चेकर',checkerDesc:'अपना प्रश्न पत्र और हस्तलिखित उत्तर पुस्तिका (PDF या फ़ोटो) अपलोड करें। AI हर प्रश्न की बोर्ड-स्टाइल जाँच करके पूरी रिपोर्ट लाइब्रेरी में जोड़ देगा।',chaptersTitle:'कमज़ोर अध्याय ट्रैकर',chaptersDesc:'सभी पेपर में प्रत्येक अध्याय के संयुक्त अंक। अध्यायों की रिवीज़न स्थिति चिह्नित करें।',mistakesTitle:'गलती नोटबुक',mistakesDesc:'सभी पेपर के गलत या आंशिक अंक वाले प्रश्न। अपने नोट्स जोड़ें और तुरंत अभ्यास शुरू करें।',footer:'कक्षा 10 रिपोर्ट लाइब्रेरी · अभ्यास और नोट्स इस ब्राउज़र में सहेजे जाते हैं; AI रिपोर्ट सर्वर पर सेव होती हैं।'},
+  hinglish:{brand:'Study Analytics',tagline:'Class 10 · Practice Workspace',tabLibrary:'Library',tabChecker:'AI Copy Checker',tabChapters:'Weak Chapters',tabMistakes:'Galti Notebook',tabTimer:'Board Timer',tabBackup:'Backup & Goal',eyebrow:'Class 10 · Sample papers',heroTitle:'Report Library',heroDesc:'Naye PDFs AI se check karwao, weak chapters track karo, galtiyon ka retry practice karo aur 3-hour board timer use karo.',paperPerf:'Paper Performance',paperPerfSub:'Papers sequence mein',legendScore:'Score %',legendTarget:'Target goal',subjectBreak:'Subject Breakdown',subjectBreakSub:'Saare papers ka combined score',allReports:'Saari Reports',checkNewPaper:'+ Naya PDF Check Karo',checkerTitle:'AI Copy Checker',checkerDesc:'Question Paper aur Handwritten Answer Sheet (PDF ya photo) upload karo. Gemini har question step-wise check karke full report bana dega.',chaptersTitle:'Weak Chapters Tracker',chaptersDesc:'Saare papers mein har chapter ke combined marks. Mark karo kaunsa revised hai aur kisme practice chahiye.',mistakesTitle:'Galti Notebook',mistakesDesc:'Har paper ke galat ya partial marks wale questions. Apna note likho aur seedha retry mode kholo.',footer:'Class 10 Report Library · Practice, notes aur timer logs browser mein save hote hain; AI reports server par save hoti hain.'}
+};
+let lang=(()=>{try{const v=localStorage.getItem('class10-lang');return I18N[v]?v:'en'}catch(e){return 'en'}})();
+function applyLang(l){
+  lang=I18N[l]?l:'en';
+  try{localStorage.setItem('class10-lang',lang)}catch(e){}
+  el('langSelect').value=lang;
+  el('feedbackLangSelect').value=lang;
+  document.querySelectorAll('[data-i18n]').forEach(n=>{const k=n.dataset.i18n;if(I18N[lang][k])n.textContent=I18N[lang][k]});
+}
+el('langSelect').addEventListener('change',e=>applyLang(e.target.value));
+
+// Theme toggle
+const sunIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>';
+const moonIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+function applyTheme(t){
+  document.documentElement.dataset.theme=t;
+  const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==='dark'?'#12293b':'#152641';
+  const btn=el('themeToggle');
+  btn.innerHTML=t==='dark'?sunIcon+'<span>Light</span>':moonIcon+'<span>Dark</span>';
+  btn.setAttribute('aria-pressed',String(t==='dark'));
+  btn.setAttribute('aria-label',t==='dark'?'Switch to light mode':'Switch to dark mode');
+}
+applyTheme((()=>{try{return document.documentElement.dataset.theme||localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')}catch(e){return 'light'}})());
+el('themeToggle').addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('theme',next)}catch(e){}applyTheme(next)});
+
+// Hub tab navigation
+function switchHub(name){
+  document.querySelectorAll('#hubTabs button').forEach(b=>b.classList.toggle('active',b.dataset.hub===name));
+  ['library','checker','chapters','mistakes','timer','backup'].forEach(k=>{el('hub-'+k).hidden=k!==name});
+  if(name==='chapters')renderChapters();
+  if(name==='mistakes')renderMistakes();
+  if(name==='timer')renderLogs();
+}
+document.querySelectorAll('#hubTabs button').forEach(b=>b.onclick=()=>switchHub(b.dataset.hub));
+el('quickCheckBtn').onclick=()=>switchHub('checker');
+
+// Library rendering
+function rebuildFilters(){
+  const areas=[...new Set(data.flatMap(r=>[r.subject,...(r.areas||[]),...(r.sections||[]).map(s=>s.name)]))].sort();
+  const chapters=[...new Set(data.flatMap(r=>r.chapters||[]))].sort();
+  const curS=el('subject').value, curC=el('chapter').value;
+  el('subject').innerHTML='<option value="">All subjects</option>'+areas.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');
+  el('chapter').innerHTML='<option value="">All chapters</option>'+chapters.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');
+  el('subject').value=areas.includes(curS)?curS:'';
+  el('chapter').value=chapters.includes(curC)?curC:'';
+  el('mPaperFilter').innerHTML='<option value="">All papers</option>'+data.map(r=>'<option value="'+esc(r.number)+'">Paper '+esc(r.number)+' · '+esc(r.subject)+'</option>').join('');
+  el('logPaperSel').innerHTML=data.map(r=>'<option value="'+esc(r.number)+'">Paper '+esc(r.number)+' · '+esc(r.title)+'</option>').join('');
+}
+
+function getAllMistakes(){
+  const out=[];
+  for(const r of data){
+    for(const q of (r.questions||[])){
+      if(!q.waiver && q.score < q.max){
+        out.push({paper:r.number,paperTitle:r.title,paperSource:r.source,subject:q.subject||r.subject,chapter:q.chapter||'General',id:q.id,max:q.max,score:q.score,tag:q.tag||'Other',prompt:q.prompt||'',given:q.given||'',note:q.note||'',answer:q.answer||''});
+      }
+    }
+  }
+  return out;
+}
+
+function renderSummaryStats(){
+  const score=data.reduce((a,r)=>a+r.score,0),max=data.reduce((a,r)=>a+r.maximum,0),overall=pct(score,max);
+  const mistakes=getAllMistakes();
+  el('targetTag').textContent='Target '+targetPct+'%';
+  el('heroRing').innerHTML='<circle cx="60" cy="60" r="48" fill="none" stroke="var(--hero-ring-track)" stroke-width="9"/><circle cx="60" cy="60" r="48" fill="none" stroke="var(--blue)" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+(3.01593*overall)+' 301.593" transform="rotate(-90 60 60)"/><text x="60" y="60" text-anchor="middle" fill="var(--ink)" font-size="22" font-weight="700">'+overall.toFixed(1)+'%</text><text x="60" y="77" text-anchor="middle" fill="var(--hero-ring-sub)" font-size="10">Overall</text>';
+  const subjCount=new Set(data.flatMap(r=>(r.sections||[]).map(s=>s.name).length?(r.sections||[]).map(s=>s.name):[r.subject])).size;
+  el('metrics').innerHTML=[
+    ['Reports',data.length,'Papers reviewed'],
+    ['Total marks',fmt(score)+' <span>/ '+fmt(max)+'</span>','Across all reports'],
+    ['Subjects',subjCount,'Areas covered'],
+    ['Mistakes',mistakes.length,'Wrong / partial Qs']
+  ].map(([l,v,d])=>'<article class="card metric"><div class="label">'+l+'</div><div class="metric-value">'+v+'</div><small>'+d+'</small></article>').join('');
+}
+
 function chart(){
- const rows=[...data].sort((a,b)=>Number(a.number)-Number(b.number)).slice(-12),x0=42,y0=195,ht=170,w=510,slot=w/Math.max(rows.length,1),bw=Math.min(48,slot*.52);
- let out=[0,25,50,75,100].map(v=>{const y=y0-ht*v/100;return '<line class="gridline" x1="42" y1="'+y+'" x2="552" y2="'+y+'"/><text x="34" y="'+(y+4)+'" text-anchor="end">'+v+'</text>'}).join('');
- rows.forEach((r,i)=>{const p=pct(r.score,r.maximum),x=x0+slot*(i+.5)-bw/2,h=ht*p/100;out+='<a href="reports/'+encodeURIComponent(r.number)+'.html"><rect class="bar" x="'+x+'" y="'+(y0-h)+'" width="'+bw+'" height="'+h+'" rx="5"><title>Paper '+esc(r.number)+' · '+p.toFixed(1)+'%</title></rect><text x="'+(x+bw/2)+'" y="'+Math.max(13,y0-h-7)+'" text-anchor="middle">'+fmt(p)+'%</text><text x="'+(x+bw/2)+'" y="216" text-anchor="middle">'+esc(r.number)+'</text></a>'});
- el('performance').innerHTML=out;
+  const rows=[...data].sort((a,b)=>Number(a.number)-Number(b.number)).slice(-12),x0=42,y0=195,ht=170,w=510,slot=w/Math.max(rows.length,1),bw=Math.min(48,slot*.52);
+  let out=[0,25,50,75,100].map(v=>{const y=y0-ht*v/100;return '<line class="gridline" x1="42" y1="'+y+'" x2="552" y2="'+y+'"/><text x="34" y="'+(y+4)+'" text-anchor="end">'+v+'</text>'}).join('');
+  const ty=y0-ht*targetPct/100;
+  out+='<line class="targetline" x1="42" y1="'+ty+'" x2="552" y2="'+ty+'"/>';
+  rows.forEach((r,i)=>{const p=pct(r.score,r.maximum),x=x0+slot*(i+.5)-bw/2,h=ht*p/100;out+='<a href="'+reportHref(r)+'"><rect class="bar" x="'+x+'" y="'+(y0-h)+'" width="'+bw+'" height="'+h+'" rx="5"><title>Paper '+esc(r.number)+' · '+p.toFixed(1)+'%</title></rect><text x="'+(x+bw/2)+'" y="'+Math.max(13,y0-h-7)+'" text-anchor="middle">'+fmt(p)+'%</text><text x="'+(x+bw/2)+'" y="216" text-anchor="middle">'+esc(r.number)+'</text></a>'});
+  el('performance').innerHTML=out;
 }
+
 function breakdown(){
- const sections=new Map();
- for(const r of data) for(const s of (r.sections?.length?r.sections:[{name:r.subject,score:r.score,maximum:r.maximum}])){
-  const a=sections.get(s.name)||{score:0,maximum:0};a.score+=s.score;a.maximum+=s.maximum;sections.set(s.name,a);
- }
- const palette=['#285ed2','#087e78','#7651c8','#b66c1f'];
- el('subjects').innerHTML=[...sections].map(([name,s],i)=>'<div class="subject-row"><div class="row"><b>'+esc(name)+'</b><span>'+fmt(s.score)+' / '+fmt(s.maximum)+'</span></div><div class="track"><div class="fill" style="width:'+pct(s.score,s.maximum)+'%;background:'+palette[i%palette.length]+'"></div></div></div>').join('');
+  const sections=new Map();
+  for(const r of data) for(const s of (r.sections?.length?r.sections:[{name:r.subject,score:r.score,maximum:r.maximum}])){
+    const a=sections.get(s.name)||{score:0,maximum:0};a.score+=s.score;a.maximum+=s.maximum;sections.set(s.name,a);
+  }
+  const palette=['#008dc4','#087e78','#7651c8','#d97706','#e11d48'];
+  el('subjects').innerHTML=[...sections].map(([name,s],i)=>'<div class="subject-row"><div class="row"><b>'+esc(name)+'</b><span>'+fmt(s.score)+' / '+fmt(s.maximum)+' ('+pct(s.score,s.maximum).toFixed(0)+'%)</span></div><div class="track"><div class="fill" style="width:'+pct(s.score,s.maximum)+'%;background:'+palette[i%palette.length]+'"></div></div></div>').join('');
 }
-function render(){
- const term=el('search').value.toLowerCase().trim(),sub=el('subject').value,ch=el('chapter').value,dir=el('sort').value==='asc'?1:-1;
- const rows=data.filter(r=>(!term||[r.title,r.number,...(r.chapters||[])].join(' ').toLowerCase().includes(term))&&(!sub||r.subject===sub||(r.areas||[]).includes(sub)||(r.sections||[]).some(s=>s.name===sub))&&(!ch||(r.chapters||[]).includes(ch))).sort((a,b)=>dir*(Number(a.number)-Number(b.number)));
- el('count').textContent=rows.length+' report'+(rows.length===1?'':'s');
- el('reports').innerHTML=rows.map(r=>'<article class="report"><div class="paper-number">'+esc(r.number)+'</div><div><h3 class="report-title">'+esc(r.title)+'</h3><p class="report-meta">'+esc(r.subject)+' · '+esc(r.scope||(r.chapters||[]).join(', '))+(r.reviewDate?' · Reviewed '+esc(r.reviewDate):'')+'</p></div><div class="report-score-wrap"><div class="report-score">'+fmt(r.score)+' <small>/ '+fmt(r.maximum)+'</small></div><div class="track"><div class="fill" style="width:'+pct(r.score,r.maximum)+'%"></div></div><small>'+pct(r.score,r.maximum).toFixed(1)+'%</small></div><div class="actions"><a class="btn primary" href="reports/'+encodeURIComponent(r.number)+'.html">Open report →</a><button class="btn" data-copy="'+esc(r.number)+'">Copy link</button></div></article>').join('')||'<div class="empty">No reports match your filters.</div>';
- document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const url=new URL('reports/'+encodeURIComponent(b.dataset.copy)+'.html',location.href).href;try{await navigator.clipboard.writeText(url);el('message').textContent='Report link copied.'}catch(e){el('message').textContent=url}});
+
+function renderReports(){
+  const term=el('search').value.toLowerCase().trim(),sub=el('subject').value,ch=el('chapter').value,dir=el('sort').value==='asc'?1:-1;
+  const rows=data.filter(r=>(!term||[r.title,r.number,...(r.chapters||[])].join(' ').toLowerCase().includes(term))&&(!sub||r.subject===sub||(r.areas||[]).includes(sub)||(r.sections||[]).some(s=>s.name===sub))&&(!ch||(r.chapters||[]).includes(ch))).sort((a,b)=>dir*(Number(a.number)-Number(b.number)));
+  el('count').textContent=rows.length+' report'+(rows.length===1?'':'s');
+  el('reports').innerHTML=rows.map(r=>'<article class="report"><div class="paper-number">'+esc(r.number)+'</div><div><h3 class="report-title">'+esc(r.title)+'</h3><p class="report-meta">'+esc(r.subject)+' · '+esc(r.scope||(r.chapters||[]).join(', '))+(r.reviewDate?' · Reviewed '+esc(r.reviewDate):'')+(r.source==='ai'?' · <span class="badge neutral">AI Checked</span>':r.source==='imported'?' · <span class="badge neutral">Imported</span>':'')+'</p></div><div class="report-score-wrap"><div class="report-score">'+fmt(r.score)+' <small>/ '+fmt(r.maximum)+'</small></div><div class="track"><div class="fill" style="width:'+pct(r.score,r.maximum)+'%"></div></div><small>'+pct(r.score,r.maximum).toFixed(1)+'%</small></div><div class="actions"><a class="btn primary" href="'+reportHref(r)+'">Open report →</a><button class="btn" data-copy="'+esc(r.number)+'">Copy link</button>'+(r.source!=='builtin'?'<button class="btn danger small" data-del="'+esc(r.number)+'">Delete</button>':'')+'</div></article>').join('')||'<div class="empty">No reports match your filters.</div>';
+  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const r=data.find(x=>x.number===b.dataset.copy);const url=new URL(reportHref(r),location.href).href;try{await navigator.clipboard.writeText(url);el('message').textContent='Report link copied.'}catch(e){el('message').textContent=url}});
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    const num=b.dataset.del;
+    const res=await fetch('/api/reports/'+encodeURIComponent(num),{method:'DELETE'});
+    if(res.ok){await loadLiveReports();el('message').textContent='Removed report '+num+'.';}
+  });
 }
-for(const id of ['search','subject','chapter','sort'])el(id).addEventListener(id==='search'?'input':'change',render);
-chart();breakdown();render();
+
+function renderAll(){
+  rebuildFilters();renderSummaryStats();chart();breakdown();renderReports();
+  if(!el('hub-chapters').hidden)renderChapters();
+  if(!el('hub-mistakes').hidden)renderMistakes();
+}
+
+// Weak chapters tracker
+function aggregateChapters(){
+  const map=new Map();
+  for(const r of data){
+    for(const q of (r.questions||[])){
+      const key=(q.subject||r.subject)+'||'+q.chapter;
+      const cur=map.get(key)||{key,subject:q.subject||r.subject,chapter:q.chapter||'General',score:0,max:0,count:0,papers:new Set(),waivedOnly:true};
+      cur.score+=Number(q.score)||0;cur.max+=Number(q.max)||0;cur.count++;cur.papers.add(r.number);
+      if(!q.waiver)cur.waivedOnly=false;
+      map.set(key,cur);
+    }
+  }
+  return [...map.values()].map(c=>({...c,pct:pct(c.score,c.max),papers:[...c.papers],status:chapterStatus[c.key]||'none'})).sort((a,b)=>a.pct-b.pct);
+}
+function renderChapters(){
+  const all=aggregateChapters();
+  const revisedCount=all.filter(c=>c.status==='revised').length;
+  el('chapterProgressTag').textContent=revisedCount+' / '+all.length+' revised';
+  const f=el('chapFilter').value,term=el('chapSearch').value.toLowerCase().trim();
+  const rows=all.filter(c=>{
+    if(term&&!(c.chapter+' '+c.subject).toLowerCase().includes(term))return false;
+    if(f==='weak')return !c.waivedOnly&&c.pct<60;
+    if(f==='mid')return !c.waivedOnly&&c.pct>=60&&c.pct<85;
+    if(f==='strong')return !c.waivedOnly&&c.pct>=85;
+    if(f==='practice')return c.status==='practice';
+    if(f==='revised')return c.status==='revised';
+    return true;
+  });
+  el('chaptersList').innerHTML=rows.length?rows.map(c=>{
+    const badge=c.waivedOnly?'<span class="badge neutral">Exempt</span>':c.pct>=85?'<span class="badge ok">Strong</span>':c.pct>=60?'<span class="badge warn">Improving</span>':'<span class="badge err">Needs focus</span>';
+    return '<div class="chapter-item"><div><b>'+esc(c.chapter)+'</b> '+badge+'<div class="muted" style="font-size:12px">'+esc(c.subject)+' · '+c.count+' Qs · Paper '+c.papers.join(', ')+'</div></div>'+
+      '<div><div class="row" style="font-size:13px"><span>'+fmt(c.score)+' / '+fmt(c.max)+'</span><b>'+c.pct.toFixed(0)+'%</b></div><div class="track"><div class="fill" style="width:'+c.pct+'%;background:'+(c.pct>=85?'#16a34a':c.pct>=60?'#d97706':'#dc2626')+'"></div></div></div>'+
+      '<select class="chap-status-sel" data-ckey="'+esc(c.key)+'" aria-label="Revision status"><option value="none"'+(c.status==='none'?' selected':'')+'>Not started</option><option value="practice"'+(c.status==='practice'?' selected':'')+'>Needs practice</option><option value="revised"'+(c.status==='revised'?' selected':'')+'>Revised ✓</option></select></div>';
+  }).join(''):'<div class="empty">No chapters match this filter.</div>';
+  document.querySelectorAll('.chap-status-sel').forEach(s=>s.onchange=()=>{chapterStatus[s.dataset.ckey]=s.value;writeJson('class10-chapter-status',chapterStatus);const rev=aggregateChapters().filter(x=>x.status==='revised').length;el('chapterProgressTag').textContent=rev+' / '+all.length+' revised';});
+}
+
+// Mistake notebook
+function renderMistakes(){
+  const all=getAllMistakes();
+  const pf=el('mPaperFilter').value,tf=el('mTagFilter').value,term=el('mSearch').value.toLowerCase().trim();
+  const rows=all.filter(m=>{
+    if(pf&&m.paper!==pf)return false;
+    if(tf&&m.tag!==tf)return false;
+    if(term&&!(m.prompt+' '+m.chapter+' '+m.note+' '+(mistakeNotes[m.paper+'-'+m.id]||'')).toLowerCase().includes(term))return false;
+    return true;
+  });
+  el('mistakeCountTag').textContent=rows.length+' mistake'+(rows.length===1?'':'s');
+  el('mistakesList').innerHTML=rows.length?rows.map(m=>{
+    const r={number:m.paper,source:m.paperSource};
+    const key=m.paper+'-'+m.id;
+    return '<article class="mistake-card"><div class="row"><div><b>Paper '+esc(m.paper)+' · Q'+m.id+'</b> <span class="badge '+(m.score===0?'err':'warn')+'">'+fmt(m.score)+'/'+fmt(m.max)+'</span> <span class="badge neutral">'+esc(m.tag)+'</span></div><a class="btn small primary" href="'+reportHref(r,'?tab=practice&q='+m.id+'&filter=deductions')+'">Retry Q'+m.id+' →</a></div>'+
+      '<div class="muted" style="font-size:12px;margin:4px 0">'+esc(m.subject)+' · '+esc(m.chapter)+'</div>'+
+      '<p style="margin:6px 0"><b>'+esc(m.prompt)+'</b></p>'+
+      '<p class="muted" style="font-size:13px;margin:4px 0"><b>Your attempt:</b> '+esc(m.given)+'</p>'+
+      '<p style="font-size:14px;margin:4px 0">'+esc(m.note)+'</p>'+
+      (m.answer?'<details><summary style="cursor:pointer;color:var(--blue);font-size:13px;font-weight:600">Model answer</summary><div class="answer-box">'+esc(m.answer)+'</div></details>':'')+
+      '<textarea data-mkey="'+esc(key)+'" placeholder="Write your personal takeaway / mistake reminder (auto-saved)">'+esc(mistakeNotes[key]||'')+'</textarea></article>';
+  }).join(''):'<div class="empty">No mistakes match these filters.</div>';
+  document.querySelectorAll('[data-mkey]').forEach(t=>t.oninput=()=>{mistakeNotes[t.dataset.mkey]=t.value;writeJson('class10-mistake-notes',mistakeNotes)});
+}
+
+// Hub Exam Timer & Logs
+let hTotal=180*60,hRemain=180*60,hHandle=null;
+const fmtClk=s=>{const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return [h,m,sec].map(v=>String(v).padStart(2,'0')).join(':')};
+function updHubClock(){
+  el('hubClock').textContent=fmtClk(hRemain);
+  el('hubClock').classList.toggle('low',hRemain<=600&&hRemain>0);
+  el('hubTimerToggle').textContent=hHandle?'Pause':'Start';
+}
+document.querySelectorAll('[data-hpreset]').forEach(b=>b.onclick=()=>{if(hHandle){clearInterval(hHandle);hHandle=null}hTotal=(+b.dataset.hpreset)*60;hRemain=hTotal;el('logMins').value=b.dataset.hpreset;updHubClock()});
+el('hubTimerToggle').onclick=()=>{
+  if(hHandle){clearInterval(hHandle);hHandle=null;return updHubClock()}
+  hHandle=setInterval(()=>{if(hRemain>0)hRemain--;else{clearInterval(hHandle);hHandle=null}updHubClock()},1000);updHubClock();
+};
+el('hubTimerReset').onclick=()=>{if(hHandle){clearInterval(hHandle);hHandle=null}hRemain=hTotal;updHubClock()};
+function renderLogs(){
+  el('logCountTag').textContent=timerLogs.length+' session'+(timerLogs.length===1?'':'s');
+  el('logsTable').innerHTML=timerLogs.length?'<table><thead><tr><th>Date</th><th>Paper</th><th>Duration</th><th>Score</th><th>Note</th><th></th></tr></thead><tbody>'+timerLogs.map((l,i)=>'<tr><td>'+esc(l.date)+'</td><td>Paper '+esc(l.paper)+'</td><td>'+esc(l.minutes)+' min</td><td><b>'+fmt(l.score)+'/'+fmt(l.maximum)+'</b></td><td>'+esc(l.note||'')+'</td><td><button class="btn small danger" data-dellog="'+i+'">Remove</button></td></tr>').join('')+'</tbody></table>':'<div class="empty">No timed attempts logged yet.</div>';
+  document.querySelectorAll('[data-dellog]').forEach(b=>b.onclick=()=>{timerLogs.splice(+b.dataset.dellog,1);writeJson('class10-timer-logs',timerLogs);renderLogs()});
+}
+el('logAttemptForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const r=data.find(x=>x.number===el('logPaperSel').value)||data[0];
+  timerLogs.unshift({date:new Date().toISOString().slice(0,10),paper:r.number,title:r.title,minutes:+el('logMins').value||180,score:+el('logScore').value||0,maximum:r.maximum,note:el('logNote').value.trim()});
+  writeJson('class10-timer-logs',timerLogs);el('logNote').value='';el('logScore').value='';renderLogs();
+});
+
+// AI Paper Checker
+const readAsBase64=file=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve({name:file.name,mimeType:file.type||'application/pdf',data:r.result});r.onerror=()=>reject(new Error('Failed to read '+file.name));r.readAsDataURL(file)});
+el('checkerForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const qFile=el('qPaperFile').files[0], aFile=el('aSheetFile').files[0];
+  if(!qFile||!aFile)return;
+  const btn=el('checkSubmitBtn'), status=el('checkerStatus');
+  btn.disabled=true;
+  status.innerHTML='<div class="status-box">Uploading and checking your paper with Gemini AI… This can take 20–60 seconds depending on page count.</div>';
+  try{
+    const [questionPaper,answerSheet]=await Promise.all([readAsBase64(qFile),readAsBase64(aFile)]);
+    const res=await fetch('/api/check-paper',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      questionPaper,answerSheet,
+      title:el('paperTitleInput').value.trim(),
+      subject:el('paperSubjectInput').value.trim(),
+      scope:el('paperScopeInput').value.trim()||'Full syllabus',
+      feedbackLanguage:el('feedbackLangSelect').value,
+      graceNote:el('graceNoteInput').value.trim()
+    })});
+    const body=await res.json();
+    if(!res.ok)throw new Error(body.error||'Grading failed.');
+    await loadLiveReports();
+    const r=body.report;
+    status.innerHTML='<div class="status-box ok"><b>Paper '+esc(r.number)+' checked!</b> Score: '+fmt(r.score)+' / '+fmt(r.maximum)+' ('+pct(r.score,r.maximum).toFixed(1)+'%). <a class="btn primary small" style="margin-left:8px" href="'+reportHref(r)+'">Open full report →</a></div>';
+    el('checkerForm').reset();
+  }catch(err){
+    status.innerHTML='<div class="status-box err"><b>Could not check paper:</b> '+esc(err.message||'Unknown error')+'</div>';
+  }finally{
+    btn.disabled=false;
+  }
+});
+
+// Goal & Backup
+el('targetInput').value=targetPct;
+el('saveTargetBtn').onclick=()=>{const v=Math.min(100,Math.max(40,Number(el('targetInput').value)||85));targetPct=v;try{localStorage.setItem('class10-target-pct',String(v))}catch(e){}renderSummaryStats();chart();el('targetMsg').textContent='Target goal updated to '+v+'%.'};
+el('exportBackupBtn').onclick=()=>{
+  const practice={};
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('class10-practice-'))practice[k]=readJson(k,{});}
+  const dump={exportedAt:new Date().toISOString(),targetPct,theme:document.documentElement.dataset.theme,lang,chapterStatus,mistakeNotes,timerLogs,practice};
+  const blob=new Blob([JSON.stringify(dump,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='class10-study-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);
+  el('backupMsg').textContent='Backup downloaded.';
+};
+el('importBackupInput').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const dump=JSON.parse(await f.text());
+    if(dump.chapterStatus){chapterStatus=dump.chapterStatus;writeJson('class10-chapter-status',chapterStatus)}
+    if(dump.mistakeNotes){mistakeNotes=dump.mistakeNotes;writeJson('class10-mistake-notes',mistakeNotes)}
+    if(Array.isArray(dump.timerLogs)){timerLogs=dump.timerLogs;writeJson('class10-timer-logs',timerLogs)}
+    if(dump.targetPct){targetPct=Number(dump.targetPct)||85;el('targetInput').value=targetPct;localStorage.setItem('class10-target-pct',String(targetPct))}
+    if(dump.practice)for(const [k,v] of Object.entries(dump.practice))writeJson(k,v);
+    if(dump.lang)applyLang(dump.lang);
+    if(dump.theme){try{localStorage.setItem('theme',dump.theme)}catch(err){}applyTheme(dump.theme)}
+    renderAll();renderLogs();el('backupMsg').textContent='Backup restored successfully.';
+  }catch(err){el('backupMsg').textContent='Invalid backup file: '+err.message;}
+};
+el('importReportInput').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const report=JSON.parse(await f.text());
+    const res=await fetch('/api/reports/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({report})});
+    const body=await res.json();
+    if(!res.ok)throw new Error(body.error||'Import failed.');
+    await loadLiveReports();
+    el('importReportMsg').innerHTML='<div class="status-box ok">Imported as Paper '+esc(body.report.number)+'. <a class="btn primary small" style="margin-left:8px" href="'+reportHref(body.report)+'">Open report →</a></div>';
+  }catch(err){
+    el('importReportMsg').innerHTML='<div class="status-box err">'+esc(err.message)+'</div>';
+  }
+};
+
+// Event bindings
+for(const id of ['search','subject','chapter','sort'])el(id).addEventListener(id==='search'?'input':'change',renderReports);
+for(const id of ['chapFilter','chapSearch'])el(id).addEventListener(id==='chapSearch'?'input':'change',renderChapters);
+for(const id of ['mPaperFilter','mTagFilter','mSearch'])el(id).addEventListener(id==='mSearch'?'input':'change',renderMistakes);
+
+async function loadLiveReports(){
+  try{
+    const res=await fetch('/api/reports');
+    if(!res.ok)return;
+    const payload=await res.json();
+    if(Array.isArray(payload.reports)&&payload.reports.length){
+      data=payload.reports;
+      renderAll();
+    }
+  }catch(e){
+    // Fallback gracefully to static embedded data when opened offline
+  }
+}
+
+applyLang(lang);
+renderAll();
+renderLogs();
+loadLiveReports();
 </script>
 </body>
 </html>
