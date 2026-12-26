@@ -23,9 +23,11 @@ Use Node.js 22, then run `npm run build` followed by `npm start`. Open the local
 
 Each report has a stable path such as `/reports/01.html`. Search, subject and chapter filters use the metadata in `reports.json`. Practice responses stay in the visitor's browser. The site has no automatic chat integration.
 
-Reports may include a `reviewDate`, question-level part marks, grace-credit notes and a `documents` list. The Hindi report includes public PDF copies of the question paper and both answer sheets. Identifying details were removed from those copies. The original files remain unchanged.
+Reports may include a `reviewDate`, question-level part marks, grace-credit notes and a `documents` list. The Science and Hindi reports include public PDF copies of their question papers, answer scans and digitally marked reviews. Identifying details were removed from the shared copies. The original files remain unchanged.
 
-The optional `annotationReview` field adds a handwriting review tab with a PDF link and page-by-page notes. The Hindi report includes a seven-page digitally annotated copy. Spelling suggestions do not incur separate deductions.
+The optional `annotationReview` field adds a handwriting review tab with a PDF link and page-by-page notes. Spelling suggestions do not incur separate deductions.
+
+For each future sample-paper upload, add the question paper, answer scan and a digitally marked copy under `documents/<subject>-<number>/`. Check each response against the paper, record question-level scores and page notes, and reflect any requested syllabus grace in the report data. Add the marked PDF URL and page notes under `annotationReview`, add the source PDF links under `documents`, then build and publish the updated report. The helper `tools/annotate_handwriting.py` draws marks from `tools/reviews/*.json` and requires Python with Pillow and Poppler. Each future paper needs a separate review and repository update after its files are received. The site does not upload new files automatically.
 
 Difficulty is estimated from question format and marks. Rank, exam timing and peer statistics are unavailable unless supplied. Score percentage is shown in the Accuracy view.
 

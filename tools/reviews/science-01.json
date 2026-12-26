@@ -1,0 +1,586 @@
+{
+  "title": "Class 10 Science | Sample Paper 01",
+  "score": "64/80",
+  "pageSize": [
+    1273,
+    1800
+  ],
+  "pages": [
+    {
+      "ticks": [
+        [
+          250,
+          300
+        ],
+        [
+          250,
+          445
+        ],
+        [
+          250,
+          575
+        ],
+        [
+          250,
+          715
+        ],
+        [
+          250,
+          850
+        ],
+        [
+          250,
+          995
+        ],
+        [
+          250,
+          1125
+        ],
+        [
+          250,
+          1300
+        ],
+        [
+          1170,
+          950
+        ],
+        [
+          1160,
+          1120
+        ],
+        [
+          1120,
+          1650
+        ]
+      ],
+      "labels": [
+        [
+          280,
+          290,
+          "1/1"
+        ],
+        [
+          280,
+          435,
+          "1/1"
+        ],
+        [
+          280,
+          565,
+          "1/1"
+        ],
+        [
+          280,
+          705,
+          "1/1"
+        ],
+        [
+          280,
+          840,
+          "1/1"
+        ],
+        [
+          280,
+          985,
+          "1/1"
+        ],
+        [
+          280,
+          1115,
+          "1/1"
+        ],
+        [
+          280,
+          1290,
+          "1/1"
+        ]
+      ],
+      "circles": [
+        [
+          128,
+          1425,
+          196,
+          1485
+        ],
+        [
+          495,
+          367,
+          825,
+          438
+        ],
+        [
+          515,
+          480,
+          1020,
+          558
+        ]
+      ],
+      "crosses": [
+        [
+          210,
+          1455
+        ]
+      ],
+      "underlines": [
+        [
+          470,
+          756,
+          1040,
+          764
+        ]
+      ],
+      "notes": [
+        {
+          "q": "Q1-8",
+          "score": "8/8",
+          "note": "All eight choices accepted."
+        },
+        {
+          "q": "Q9",
+          "score": "0/1",
+          "note": "Tall offspring are correct, but the genotype is Tt, not TT. Correct option B."
+        },
+        {
+          "q": "Q10",
+          "score": "1/2",
+          "note": "Fission in Amoeba is correct. Yeast reproduces by budding, not vegetative propagation. State the difference."
+        },
+        {
+          "q": "Q11",
+          "score": "0/2",
+          "note": "Define biomagnification as increasing pollutant concentration at higher trophic levels."
+        },
+        {
+          "q": "Q12",
+          "score": "2/2",
+          "note": "Bile breaks fat into droplets. Villi absorb nutrients. Both ideas accepted."
+        },
+        {
+          "q": "Q13",
+          "score": "3/3",
+          "note": "Both circulation routes and separation of blood accepted. Add pulmonary veins and aorta for detail."
+        }
+      ]
+    },
+    {
+      "ticks": [
+        [
+          1090,
+          400
+        ],
+        [
+          1100,
+          530
+        ],
+        [
+          1110,
+          665
+        ],
+        [
+          1070,
+          1170
+        ]
+      ],
+      "circles": [
+        [
+          640,
+          1435,
+          830,
+          1490
+        ],
+        [
+          1115,
+          1370,
+          1245,
+          1425
+        ]
+      ],
+      "underlines": [
+        [
+          260,
+          1450,
+          480,
+          1465
+        ]
+      ],
+      "notes": [
+        {
+          "q": "Q14",
+          "score": "2/3",
+          "note": "Fertilisation occurs in the fallopian tube, not the uterus. Placenta functions accepted."
+        },
+        {
+          "q": "Q15",
+          "score": "3/4",
+          "note": "Reflex action and the spinal pathway are correct. Explain that the brain also receives information for awareness."
+        },
+        {
+          "q": "Q16",
+          "score": "3.5/4",
+          "note": "Milky lime water indicates CO2. Germinating seeds respire actively. Mention calcium carbonate. The boiled-seed observation is accepted."
+        },
+        {
+          "q": "Spelling",
+          "score": "No extra cut",
+          "note": "Write germinating and release. The word photosynthesis should be respiration here."
+        }
+      ]
+    },
+    {
+      "ticks": [
+        [
+          250,
+          260
+        ],
+        [
+          250,
+          400
+        ],
+        [
+          250,
+          535
+        ],
+        [
+          250,
+          680
+        ],
+        [
+          250,
+          815
+        ],
+        [
+          250,
+          950
+        ],
+        [
+          250,
+          1080
+        ],
+        [
+          250,
+          1210
+        ],
+        [
+          1050,
+          350
+        ],
+        [
+          1120,
+          600
+        ],
+        [
+          1110,
+          710
+        ],
+        [
+          1100,
+          1145
+        ]
+      ],
+      "labels": [
+        [
+          275,
+          250,
+          "1/1"
+        ],
+        [
+          275,
+          390,
+          "1/1"
+        ],
+        [
+          275,
+          525,
+          "1/1"
+        ],
+        [
+          275,
+          670,
+          "1/1"
+        ],
+        [
+          275,
+          805,
+          "1/1"
+        ],
+        [
+          275,
+          940,
+          "1/1"
+        ],
+        [
+          275,
+          1070,
+          "1/1"
+        ],
+        [
+          275,
+          1200,
+          "1/1"
+        ]
+      ],
+      "circles": [
+        [
+          450,
+          365,
+          920,
+          416
+        ],
+        [
+          345,
+          880,
+          1210,
+          975
+        ],
+        [
+          380,
+          1430,
+          520,
+          1480
+        ]
+      ],
+      "underlines": [
+        [
+          535,
+          463,
+          908,
+          470
+        ]
+      ],
+      "grace": [
+        [
+          335,
+          1010
+        ],
+        [
+          335,
+          1630
+        ]
+      ],
+      "notes": [
+        {
+          "q": "Q17-24",
+          "score": "8/8",
+          "note": "All eight choices accepted. Q23 is washing soda, Na2CO3.10H2O."
+        },
+        {
+          "q": "Q25",
+          "score": "1.5/2",
+          "note": "Equation and displacement correct. State the reddish-brown copper coating as an observation."
+        },
+        {
+          "q": "Q26",
+          "score": "2/3",
+          "note": "Utensils and wiring accepted. For a hot-water tank, mention corrosion resistance."
+        },
+        {
+          "q": "Q27",
+          "score": "3/3 grace",
+          "note": "Unanswered under the Carbon chapter exemption."
+        },
+        {
+          "q": "Q28",
+          "score": "4/4",
+          "note": "Magnesium, oxide and the cleaning explanation accepted. Spelling tip: coating."
+        },
+        {
+          "q": "Q29",
+          "score": "5/5 grace",
+          "note": "Not attempted under the Carbon chapter exemption. No marks deducted."
+        }
+      ]
+    },
+    {
+      "ticks": [
+        [
+          435,
+          390
+        ],
+        [
+          920,
+          412
+        ],
+        [
+          402,
+          520
+        ],
+        [
+          660,
+          650
+        ],
+        [
+          800,
+          870
+        ],
+        [
+          650,
+          975
+        ],
+        [
+          1110,
+          1220
+        ]
+      ],
+      "circles": [
+        [
+          310,
+          720,
+          420,
+          773
+        ],
+        [
+          340,
+          1420,
+          1170,
+          1525
+        ],
+        [
+          1110,
+          1585,
+          1220,
+          1650
+        ]
+      ],
+      "blanks": [
+        [
+          350,
+          720,
+          800,
+          795
+        ]
+      ],
+      "underlines": [
+        [
+          835,
+          1628,
+          1210,
+          1648
+        ]
+      ],
+      "notes": [
+        {
+          "q": "Q30-32",
+          "score": "3/3",
+          "note": "All three choices accepted."
+        },
+        {
+          "q": "Q33",
+          "score": "1/2",
+          "note": "Right-hand thumb rule accepted. Part b is blank. Field strength increases with current at a fixed distance."
+        },
+        {
+          "q": "Q34",
+          "score": "2/2",
+          "note": "Current 0.25 A and equal ammeter readings accepted. Difference is zero."
+        },
+        {
+          "q": "Q35",
+          "score": "2/3",
+          "note": "Ohm's law and 5 ohms accepted. Add the key, rheostat and ammeter. The V-I slope is 5 ohms."
+        }
+      ]
+    },
+    {
+      "ticks": [
+        [
+          1090,
+          285
+        ],
+        [
+          1050,
+          510
+        ],
+        [
+          1000,
+          1045
+        ],
+        [
+          1080,
+          1170
+        ],
+        [
+          1100,
+          1690
+        ]
+      ],
+      "circles": [],
+      "underlines": [],
+      "notes": [
+        {
+          "q": "Q36",
+          "score": "2.5/3",
+          "note": "Laws, speed calculation and concave lens accepted. Add that an oblique ray bends toward the normal in glass."
+        },
+        {
+          "q": "Q37",
+          "score": "2.5/3",
+          "note": "Power definition, watt and 180 kWh accepted. State P = VI explicitly for part b."
+        }
+      ],
+      "labels": [
+        [
+          800,
+          1090,
+          "toward normal"
+        ],
+        [
+          275,
+          1635,
+          "P = VI"
+        ]
+      ]
+    },
+    {
+      "ticks": [
+        [
+          980,
+          920
+        ],
+        [
+          1020,
+          1170
+        ],
+        [
+          985,
+          1270
+        ]
+      ],
+      "circles": [
+        [
+          260,
+          222,
+          550,
+          288
+        ],
+        [
+          310,
+          390,
+          530,
+          440
+        ]
+      ],
+      "crosses": [
+        [
+          450,
+          252
+        ],
+        [
+          420,
+          415
+        ]
+      ],
+      "notes": [
+        {
+          "q": "Q38",
+          "score": "0/4",
+          "note": "The blue sky is due to scattering, not dispersion. The transmitted beam can look reddish or orange. Colours do not scatter equally."
+        },
+        {
+          "q": "Q39",
+          "score": "5/5",
+          "note": "Correct lens calculation. v = +20 cm, m = -1/3. The image is real, inverted and diminished."
+        }
+      ]
+    }
+  ]
+}
