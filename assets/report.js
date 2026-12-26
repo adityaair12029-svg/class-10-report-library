@@ -19,6 +19,8 @@
   ];
   const counts = states.map(s=>({...s,n:qs.filter(q=>state(q)===s.key).length}));
   const tabs = [['summary','Summary'],['subjects','Subject Analysis'],['compare','Comparative Analysis'],['chapters','Chapter Analysis'],['questions','Question Analysis'],['practice','Re-attempt Mode'],['key','Answer Key and Solutions']];
+  if(data.annotationReview?.pages?.length)tabs.splice(5,0,['handwriting','Handwriting Review']);
+  let reviewPage=1;
   let active='summary', metric='score', comparison='score', analysisMode='type', chapterSubject=subjects[0], chapterGroup='Strengths', qSubject='all', qStatus='all', qType='all', qSelected=null, keySubject='all', keySelected=null, practiceSubject=subjects[0], practiceId=qs[0].id;
   const legend = items => '<div class="legend">'+items.map(s=>'<span><i style="background:'+s.color+'"></i>'+esc(s.name)+'</span>').join('')+'</div>';
   const options = (items, selected) => items.map(([v,n])=>'<option value="'+esc(v)+'" '+(v===selected?'selected':'')+'>'+esc(n)+'</option>').join('');
@@ -34,6 +36,7 @@
     if(id==='compare') renderCompare();
     if(id==='chapters') renderChapters();
     if(id==='questions') renderQuestions();
+    if(id==='handwriting') renderHandwriting();
     if(id==='practice') renderPractice();
     if(id==='key') renderKey();
     if(scroll) document.querySelector('nav').scrollIntoView({block:'start'});
@@ -180,6 +183,18 @@
       (keySelected?'<div class="question-detail"><h3>Question '+keySelected+'</h3><p>'+esc(qs.find(q=>q.id===keySelected).prompt)+'</p><div class="answer">'+esc(qs.find(q=>q.id===keySelected).answer)+'</div></div>':'<p class="muted-note">Select a question to view its solution.</p>')+'</div>';
     $('keySubject').onchange=e=>{keySubject=e.target.value;keySelected=null;renderKey()};
     bindGrid('key-q',id=>{keySelected=id;renderKey();document.querySelector('#keyContent .question-detail')?.scrollIntoView({block:'nearest'})});
+  }
+  function renderHandwriting() {
+    const review=data.annotationReview;
+    if(!review?.pages?.length)return;
+    const page=review.pages.find(p=>p.page===reviewPage)||review.pages[0];
+    $('handwritingContent').innerHTML='<div class="card"><div class="head"><h2>Handwriting Review</h2><a class="btn primary" href="'+esc(review.url)+'" target="_blank" rel="noopener">Open annotated PDF ↗</a></div>'+
+      '<p class="muted-note">AI-assisted teacher-style review. Red ticks show accepted work, circles flag corrections, and G marks grace credit. The score remains '+fmt(total.score)+'/'+total.max+'. Spelling suggestions carry no separate deduction.</p>'+
+      '<div class="toolbar">'+review.pages.map(p=>'<button class="btn '+(p.page===page.page?'active':'')+'" data-review-page="'+p.page+'">Page '+p.page+'</button>').join('')+'</div></div>'+
+      '<div class="card"><div class="head"><h2>Page '+page.page+' analysis</h2><a class="btn" href="'+esc(review.url)+'#page='+page.page+'" target="_blank" rel="noopener">View marked page ↗</a></div>'+
+      page.items.map(item=>'<div class="chapter-block"><div class="row"><h3>'+esc(item.q)+'</h3><b class="review-mark">'+esc(item.score)+'</b></div><p>'+esc(item.note)+'</p>'+
+        [item.label,item.label2].filter(Boolean).map(label=>'<span class="correction-label" lang="'+(/[\u0900-\u097f]/.test(label)?'hi':'en')+'">'+esc(label)+'</span>').join('')+'</div>').join('')+'</div>';
+    document.querySelectorAll('[data-review-page]').forEach(b=>b.onclick=()=>{reviewPage=+b.dataset.reviewPage;renderHandwriting()});
   }
   let attempts={};
   const storageKey='class10-practice-'+data.number;

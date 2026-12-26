@@ -25,6 +25,8 @@ Each report has a stable path such as `/reports/01.html`. Search, subject and ch
 
 Reports may include a `reviewDate`, question-level part marks, grace-credit notes and a `documents` list. The Hindi report includes public PDF copies of the question paper and both answer sheets. Identifying details were removed from those copies. The original files remain unchanged.
 
+The optional `annotationReview` field adds a handwriting review tab with a PDF link and page-by-page notes. The Hindi report includes a seven-page digitally annotated copy. Spelling suggestions do not incur separate deductions.
+
 Difficulty is estimated from question format and marks. Rank, exam timing and peer statistics are unavailable unless supplied. Score percentage is shown in the Accuracy view.
 
 Published reports and answer feedback are public. Review them for personal information before adding them.
