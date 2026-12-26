@@ -20,24 +20,37 @@ button,input,select,textarea{font:inherit}
 button,a,select{cursor:pointer}
 a{color:inherit;text-decoration:none}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
-.top{background:#c5eaf8;border-bottom:1px solid #b8e1f1}
+.top{background:#c5eaf8;border-bottom:1px solid #b8e1f1;position:sticky;top:0;z-index:20}
 [data-theme="dark"] .top{background:#12293b;border-color:#223e54}
 .top-inner{max-width:1240px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 22px}
 .brand{display:flex;align-items:center;gap:11px;font-weight:750;letter-spacing:-.03em;font-size:17px}
 .brand-icon{width:38px;height:38px;background:#008dc4;border-radius:11px;display:grid;place-items:center;color:#fff}
 [data-theme="dark"] .brand-icon{background:#0284c7}
-.top-right{display:flex;align-items:center;gap:10px}
-.top-tag{color:var(--muted);font-size:13px;font-weight:650}
-.lang-select,.theme-toggle{display:inline-flex;align-items:center;gap:6px;border:1px solid #85bcd1;background:#ffffff90;color:var(--ink);border-radius:9px;padding:6px 10px;font-size:13px;font-weight:650;white-space:nowrap}
-.theme-toggle svg{width:16px;height:16px;flex:0 0 16px}
-.theme-toggle:hover,.lang-select:hover{background:#e2f5fc}
-[data-theme="dark"] .theme-toggle,[data-theme="dark"] .lang-select{background:#1c384e;border-color:#345a75;color:var(--ink)}
-[data-theme="dark"] .theme-toggle:hover{background:#234661}
-.hub-nav{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
-.hub-nav-inner{max-width:1240px;margin:auto;display:flex;gap:4px;overflow-x:auto;padding:0 18px}
-.hub-nav button{background:none;border:0;border-bottom:3px solid transparent;padding:13px 16px;font-size:14px;font-weight:650;color:var(--muted);white-space:nowrap}
-.hub-nav button.active{color:var(--blue);border-color:var(--blue)}
-.hub-nav button:hover{color:var(--ink)}
+.top-right{display:flex;align-items:center;gap:8px}
+.top-tag{color:var(--muted);font-size:13px;font-weight:650;margin-right:2px}
+.lang-select,.theme-toggle,.menu-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #85bcd1;background:#ffffff90;color:var(--ink);border-radius:9px;padding:6px 10px;font-size:13px;font-weight:650;white-space:nowrap}
+.menu-toggle{width:36px;height:34px;padding:0}
+.theme-toggle svg,.menu-toggle svg{width:17px;height:17px;flex:0 0 17px}
+.theme-toggle:hover,.lang-select:hover,.menu-toggle:hover{background:#e2f5fc}
+[data-theme="dark"] .theme-toggle,[data-theme="dark"] .lang-select,[data-theme="dark"] .menu-toggle{background:#1c384e;border-color:#345a75;color:var(--ink)}
+[data-theme="dark"] .theme-toggle:hover,[data-theme="dark"] .menu-toggle:hover{background:#234661}
+.drawer-backdrop{position:fixed;inset:0;background:#0b152366;backdrop-filter:blur(2px);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s ease}
+.drawer-backdrop.open{opacity:1;pointer-events:auto}
+.side-drawer{position:fixed;top:0;right:0;bottom:0;width:min(300px,86vw);background:var(--paper);border-left:1px solid var(--line);box-shadow:-12px 0 36px #0f172a2e;z-index:50;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .24s cubic-bezier(.22,.9,.32,1);visibility:hidden}
+[data-theme="dark"] .side-drawer{box-shadow:-12px 0 40px #00000070}
+.side-drawer.open{transform:translateX(0);visibility:visible}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.drawer-title{font-size:15px;font-weight:750;letter-spacing:-.02em;color:var(--ink)}
+.drawer-close{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid var(--line);background:var(--btn-bg);color:var(--ink);border-radius:8px}
+.drawer-close:hover{background:var(--soft)}
+.drawer-list{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:4px}
+.drawer-list button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600;color:var(--muted);transition:background .15s ease,color .15s ease,border-color .15s ease}
+.drawer-list button svg{width:17px;height:17px;flex:0 0 17px;opacity:.85}
+.drawer-list button:hover{background:var(--soft);color:var(--ink)}
+.drawer-list button.active{background:var(--soft);color:var(--blue);border-color:#9bd2ea;font-weight:700}
+[data-theme="dark"] .drawer-list button.active{border-color:#295779}
+.drawer-list button.active svg{opacity:1}
+body.drawer-open{overflow:hidden}
 main{max-width:1240px;margin:auto;padding:22px 22px 44px}
 section[hidden]{display:none!important}
 .hero{position:relative;overflow:hidden;background:radial-gradient(ellipse at 75% 20%,#ffffff30 0 10%,transparent 10.3%),linear-gradient(110deg,#deeff8,#9eddf6);border-radius:18px;padding:28px 32px;color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:170px}
@@ -153,23 +166,33 @@ footer{max-width:1240px;margin:auto;padding:0 22px 24px;font-size:12px;color:var
       <option value="hinglish">Hinglish</option>
     </select>
     <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to dark mode" aria-pressed="false"></button>
+    <button type="button" id="menuToggle" class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="sideDrawer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
   </div>
 </div></header>
 
-<nav class="hub-nav" aria-label="Workspace sections">
-  <div class="hub-nav-inner" id="hubTabs">
-    <button data-hub="library" class="active" data-i18n="tabLibrary">Library</button>
-    <button data-hub="checker" data-i18n="tabChecker">AI Paper Checker</button>
-    <button data-hub="chat" data-i18n="tabChat">AI Tutor Chat</button>
-    <button data-hub="docs" data-i18n="tabDocs">Doc Analyzer</button>
-    <button data-hub="search" data-i18n="tabSearch">Smart Search</button>
-    <button data-hub="research" data-i18n="tabResearch">Web Research</button>
-    <button data-hub="chapters" data-i18n="tabChapters">Weak Chapters</button>
-    <button data-hub="mistakes" data-i18n="tabMistakes">Mistake Notebook</button>
-    <button data-hub="timer" data-i18n="tabTimer">Exam Timer & Logs</button>
-    <button data-hub="backup" data-i18n="tabBackup">Backup & Goal</button>
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="side-drawer" id="sideDrawer" role="dialog" aria-modal="true" aria-label="Workspace menu" aria-hidden="true">
+  <div class="drawer-head">
+    <span class="drawer-title" data-i18n="menuTitle">Menu</span>
+    <button type="button" id="drawerClose" class="drawer-close" aria-label="Close menu">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
   </div>
-</nav>
+  <nav class="drawer-list" id="hubTabs" aria-label="Workspace sections">
+    <button type="button" data-hub="library" class="active" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span data-i18n="tabLibrary">Report Library</span></button>
+    <button type="button" data-hub="checker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span data-i18n="tabChecker">AI Paper Checker</span></button>
+    <button type="button" data-hub="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span data-i18n="tabChat">AI Tutor Chat</span></button>
+    <button type="button" data-hub="docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg><span data-i18n="tabDocs">Doc Analyzer</span></button>
+    <button type="button" data-hub="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg><span data-i18n="tabSearch">Smart Search</span></button>
+    <button type="button" data-hub="research"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span data-i18n="tabResearch">Web Research</span></button>
+    <button type="button" data-hub="chapters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16v-5m5 5V8m5 8v-3"/></svg><span data-i18n="tabChapters">Weak Chapters</span></button>
+    <button type="button" data-hub="mistakes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg><span data-i18n="tabMistakes">Mistake Notebook</span></button>
+    <button type="button" data-hub="timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span data-i18n="tabTimer">Exam Timer & Logs</span></button>
+    <button type="button" data-hub="backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span data-i18n="tabBackup">Backup & Goal</span></button>
+  </nav>
+</aside>
 
 <main>
   <!-- LIBRARY TAB -->
@@ -517,9 +540,9 @@ let timerLogs=readJson('class10-timer-logs',[]);
 
 // i18n
 const I18N={
-  en:{brand:'Study Analytics',tagline:'Class 10 · Practice workspace',tabLibrary:'Library',tabChecker:'AI Paper Checker',tabChat:'AI Tutor Chat',tabDocs:'Doc Analyzer',tabSearch:'Smart Search',tabResearch:'Web Research',tabChapters:'Weak Chapters',tabMistakes:'Mistake Notebook',tabTimer:'Exam Timer & Logs',tabBackup:'Backup & Goal',eyebrow:'Class 10 · Sample papers',heroTitle:'Report Library',heroDesc:'Check new PDFs with AI, track repeated weak chapters, drill mistakes, time mock attempts, and revisit every solution in one place.',paperPerf:'Paper performance',paperPerfSub:'Recent papers in sequence',legendScore:'Percentage of marks',legendTarget:'Target goal',subjectBreak:'Subject breakdown',subjectBreakSub:'Combined section scores across all papers',allReports:'All reports',checkNewPaper:'+ Check new PDF',checkerTitle:'AI Paper Checker',checkerDesc:'Upload your Question Paper and Handwritten Answer Sheet (PDF or photo). Gemini analyzes every question, awards step-wise marks, writes model answers, and adds the complete report straight to your library.',chaptersTitle:'Cross-Paper Weak Chapters',chaptersDesc:'Combined marks for every chapter across all your reviewed papers. Mark chapters as revised or needing practice.',mistakesTitle:'Mistake Notebook',mistakesDesc:'Every wrong or partial-mark question from all papers. Add your personal takeaway notes and jump right into retry mode.',footer:'Class 10 Report Library · Scores reflect the reviewed answer sheets. Practice entries, notes, and logs are saved in this browser; AI-checked reports are saved on the server.'},
-  hi:{brand:'स्टडी एनालिटिक्स',tagline:'कक्षा 10 · अभ्यास कार्यक्षेत्र',tabLibrary:'लाइब्रेरी',tabChecker:'AI कॉपी चेकर',tabChat:'AI ट्यूटर चैट',tabDocs:'फ़ाइल विश्लेषक',tabSearch:'स्मार्ट खोज',tabResearch:'वेब रिसर्च',tabChapters:'कमज़ोर अध्याय',tabMistakes:'गलती नोटबुक',tabTimer:'परीक्षा टाइमर',tabBackup:'बैकअप और लक्ष्य',eyebrow:'कक्षा 10 · सैंपल पेपर',heroTitle:'रिपोर्ट लाइब्रेरी',heroDesc:'नए PDF AI से जाँचें, कमज़ोर अध्यायों को ट्रैक करें, गलतियों का दोबारा अभ्यास करें और सभी हल एक जगह देखें।',paperPerf:'पेपर प्रदर्शन',paperPerfSub:'क्रम के अनुसार पेपर अंक',legendScore:'प्रतिशत अंक',legendTarget:'लक्ष्य स्कोर',subjectBreak:'विषय विश्लेषण',subjectBreakSub:'सभी पेपर के संयुक्त अनुभाग अंक',allReports:'सभी रिपोर्ट',checkNewPaper:'+ नया PDF जाँचें',checkerTitle:'AI कॉपी चेकर',checkerDesc:'अपना प्रश्न पत्र और हस्तलिखित उत्तर पुस्तिका (PDF या फ़ोटो) अपलोड करें। AI हर प्रश्न की बोर्ड-स्टाइल जाँच करके पूरी रिपोर्ट लाइब्रेरी में जोड़ देगा।',chaptersTitle:'कमज़ोर अध्याय ट्रैकर',chaptersDesc:'सभी पेपर में प्रत्येक अध्याय के संयुक्त अंक। अध्यायों की रिवीज़न स्थिति चिह्नित करें।',mistakesTitle:'गलती नोटबुक',mistakesDesc:'सभी पेपर के गलत या आंशिक अंक वाले प्रश्न। अपने नोट्स जोड़ें और तुरंत अभ्यास शुरू करें।',footer:'कक्षा 10 रिपोर्ट लाइब्रेरी · अभ्यास और नोट्स इस ब्राउज़र में सहेजे जाते हैं; AI रिपोर्ट सर्वर पर सेव होती हैं।'},
-  hinglish:{brand:'Study Analytics',tagline:'Class 10 · Practice Workspace',tabLibrary:'Library',tabChecker:'AI Copy Checker',tabChat:'AI Tutor Chat',tabDocs:'Doc Analyzer',tabSearch:'Smart Search',tabResearch:'Web Research',tabChapters:'Weak Chapters',tabMistakes:'Galti Notebook',tabTimer:'Board Timer',tabBackup:'Backup & Goal',eyebrow:'Class 10 · Sample papers',heroTitle:'Report Library',heroDesc:'Naye PDFs AI se check karwao, weak chapters track karo, galtiyon ka retry practice karo aur 3-hour board timer use karo.',paperPerf:'Paper Performance',paperPerfSub:'Papers sequence mein',legendScore:'Score %',legendTarget:'Target goal',subjectBreak:'Subject Breakdown',subjectBreakSub:'Saare papers ka combined score',allReports:'Saari Reports',checkNewPaper:'+ Naya PDF Check Karo',checkerTitle:'AI Copy Checker',checkerDesc:'Question Paper aur Handwritten Answer Sheet (PDF ya photo) upload karo. Gemini har question step-wise check karke full report bana dega.',chaptersTitle:'Weak Chapters Tracker',chaptersDesc:'Saare papers mein har chapter ke combined marks. Mark karo kaunsa revised hai aur kisme practice chahiye.',mistakesTitle:'Galti Notebook',mistakesDesc:'Har paper ke galat ya partial marks wale questions. Apna note likho aur seedha retry mode kholo.',footer:'Class 10 Report Library · Practice, notes aur timer logs browser mein save hote hain; AI reports server par save hoti hain.'}
+  en:{brand:'Study Analytics',tagline:'Class 10 · Practice workspace',menuTitle:'Menu',tabLibrary:'Report Library',tabChecker:'AI Paper Checker',tabChat:'AI Tutor Chat',tabDocs:'Doc Analyzer',tabSearch:'Smart Search',tabResearch:'Web Research',tabChapters:'Weak Chapters',tabMistakes:'Mistake Notebook',tabTimer:'Exam Timer & Logs',tabBackup:'Backup & Goal',eyebrow:'Class 10 · Sample papers',heroTitle:'Report Library',heroDesc:'Check new PDFs with AI, track repeated weak chapters, drill mistakes, time mock attempts, and revisit every solution in one place.',paperPerf:'Paper performance',paperPerfSub:'Recent papers in sequence',legendScore:'Percentage of marks',legendTarget:'Target goal',subjectBreak:'Subject breakdown',subjectBreakSub:'Combined section scores across all papers',allReports:'All reports',checkNewPaper:'+ Check new PDF',checkerTitle:'AI Paper Checker',checkerDesc:'Upload your Question Paper and Handwritten Answer Sheet (PDF or photo). Gemini analyzes every question, awards step-wise marks, writes model answers, and adds the complete report straight to your library.',chaptersTitle:'Cross-Paper Weak Chapters',chaptersDesc:'Combined marks for every chapter across all your reviewed papers. Mark chapters as revised or needing practice.',mistakesTitle:'Mistake Notebook',mistakesDesc:'Every wrong or partial-mark question from all papers. Add your personal takeaway notes and jump right into retry mode.',footer:'Class 10 Report Library · Scores reflect the reviewed answer sheets. Practice entries, notes, and logs are saved in this browser; AI-checked reports are saved on the server.'},
+  hi:{brand:'स्टडी एनालिटिक्स',tagline:'कक्षा 10 · अभ्यास कार्यक्षेत्र',menuTitle:'मेन्यू',tabLibrary:'रिपोर्ट लाइब्रेरी',tabChecker:'AI कॉपी चेकर',tabChat:'AI ट्यूटर चैट',tabDocs:'फ़ाइल विश्लेषक',tabSearch:'स्मार्ट खोज',tabResearch:'वेब रिसर्च',tabChapters:'कमज़ोर अध्याय',tabMistakes:'गलती नोटबुक',tabTimer:'परीक्षा टाइमर',tabBackup:'बैकअप और लक्ष्य',eyebrow:'कक्षा 10 · सैंपल पेपर',heroTitle:'रिपोर्ट लाइब्रेरी',heroDesc:'नए PDF AI से जाँचें, कमज़ोर अध्यायों को ट्रैक करें, गलतियों का दोबारा अभ्यास करें और सभी हल एक जगह देखें।',paperPerf:'पेपर प्रदर्शन',paperPerfSub:'क्रम के अनुसार पेपर अंक',legendScore:'प्रतिशत अंक',legendTarget:'लक्ष्य स्कोर',subjectBreak:'विषय विश्लेषण',subjectBreakSub:'सभी पेपर के संयुक्त अनुभाग अंक',allReports:'सभी रिपोर्ट',checkNewPaper:'+ नया PDF जाँचें',checkerTitle:'AI कॉपी चेकर',checkerDesc:'अपना प्रश्न पत्र और हस्तलिखित उत्तर पुस्तिका (PDF या फ़ोटो) अपलोड करें। AI हर प्रश्न की बोर्ड-स्टाइल जाँच करके पूरी रिपोर्ट लाइब्रेरी में जोड़ देगा।',chaptersTitle:'कमज़ोर अध्याय ट्रैकर',chaptersDesc:'सभी पेपर में प्रत्येक अध्याय के संयुक्त अंक। अध्यायों की रिवीज़न स्थिति चिह्नित करें।',mistakesTitle:'गलती नोटबुक',mistakesDesc:'सभी पेपर के गलत या आंशिक अंक वाले प्रश्न। अपने नोट्स जोड़ें और तुरंत अभ्यास शुरू करें।',footer:'कक्षा 10 रिपोर्ट लाइब्रेरी · अभ्यास और नोट्स इस ब्राउज़र में सहेजे जाते हैं; AI रिपोर्ट सर्वर पर सेव होती हैं।'},
+  hinglish:{brand:'Study Analytics',tagline:'Class 10 · Practice Workspace',menuTitle:'Menu',tabLibrary:'Report Library',tabChecker:'AI Copy Checker',tabChat:'AI Tutor Chat',tabDocs:'Doc Analyzer',tabSearch:'Smart Search',tabResearch:'Web Research',tabChapters:'Weak Chapters',tabMistakes:'Galti Notebook',tabTimer:'Board Timer',tabBackup:'Backup & Goal',eyebrow:'Class 10 · Sample papers',heroTitle:'Report Library',heroDesc:'Naye PDFs AI se check karwao, weak chapters track karo, galtiyon ka retry practice karo aur 3-hour board timer use karo.',paperPerf:'Paper Performance',paperPerfSub:'Papers sequence mein',legendScore:'Score %',legendTarget:'Target goal',subjectBreak:'Subject Breakdown',subjectBreakSub:'Saare papers ka combined score',allReports:'Saari Reports',checkNewPaper:'+ Naya PDF Check Karo',checkerTitle:'AI Copy Checker',checkerDesc:'Question Paper aur Handwritten Answer Sheet (PDF ya photo) upload karo. Gemini har question step-wise check karke full report bana dega.',chaptersTitle:'Weak Chapters Tracker',chaptersDesc:'Saare papers mein har chapter ke combined marks. Mark karo kaunsa revised hai aur kisme practice chahiye.',mistakesTitle:'Galti Notebook',mistakesDesc:'Har paper ke galat ya partial marks wale questions. Apna note likho aur seedha retry mode kholo.',footer:'Class 10 Report Library · Practice, notes aur timer logs browser mein save hote hain; AI reports server par save hoti hain.'}
 };
 let lang=(()=>{try{const v=localStorage.getItem('class10-lang');return I18N[v]?v:'en'}catch(e){return 'en'}})();
 function applyLang(l){
@@ -545,10 +568,39 @@ function applyTheme(t){
 applyTheme((()=>{try{return document.documentElement.dataset.theme||localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')}catch(e){return 'light'}})());
 el('themeToggle').addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('theme',next)}catch(e){}applyTheme(next)});
 
-// Hub tab navigation
+// Side drawer & hub navigation
+function openDrawer(){
+  el('sideDrawer').classList.add('open');
+  el('sideDrawer').setAttribute('aria-hidden','false');
+  el('drawerBackdrop').classList.add('open');
+  el('menuToggle').setAttribute('aria-expanded','true');
+  document.body.classList.add('drawer-open');
+  el('drawerClose').focus({preventScroll:true});
+}
+function closeDrawer(restoreFocus=false){
+  const wasOpen=el('sideDrawer').classList.contains('open');
+  el('sideDrawer').classList.remove('open');
+  el('sideDrawer').setAttribute('aria-hidden','true');
+  el('drawerBackdrop').classList.remove('open');
+  el('menuToggle').setAttribute('aria-expanded','false');
+  document.body.classList.remove('drawer-open');
+  if(restoreFocus&&wasOpen)el('menuToggle').focus({preventScroll:true});
+}
+el('menuToggle').addEventListener('click',()=>el('sideDrawer').classList.contains('open')?closeDrawer():openDrawer());
+el('drawerClose').addEventListener('click',()=>closeDrawer(true));
+el('drawerBackdrop').addEventListener('click',()=>closeDrawer(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&el('sideDrawer').classList.contains('open'))closeDrawer(true)});
+
 function switchHub(name){
-  document.querySelectorAll('#hubTabs button').forEach(b=>b.classList.toggle('active',b.dataset.hub===name));
+  document.querySelectorAll('#hubTabs button').forEach(b=>{
+    const active=b.dataset.hub===name;
+    b.classList.toggle('active',active);
+    if(active)b.setAttribute('aria-current','page');
+    else b.removeAttribute('aria-current');
+  });
   ['library','checker','chat','docs','search','research','chapters','mistakes','timer','backup'].forEach(k=>{const n=el('hub-'+k);if(n)n.hidden=k!==name});
+  closeDrawer(false);
+  window.scrollTo({top:0,behavior:'auto'});
   if(name==='chapters')renderChapters();
   if(name==='mistakes')renderMistakes();
   if(name==='timer')renderLogs();
