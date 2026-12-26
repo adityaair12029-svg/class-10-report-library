@@ -15,7 +15,7 @@
     {key:'full',name:'Full marks',color:'#75c59a'},
     {key:'partial',name:'Partial marks',color:'#e7b75a'},
     {key:'zero',name:'Zero marks',color:'#e77a75'},
-    {key:'waived',name:'Carbon credit',color:'#a58bdd'}
+    {key:'waived',name:'Grace credit',color:'#a58bdd'}
   ];
   const counts = states.map(s=>({...s,n:qs.filter(q=>state(q)===s.key).length}));
   const tabs = [['summary','Summary'],['subjects','Subject Analysis'],['compare','Comparative Analysis'],['chapters','Chapter Analysis'],['questions','Question Analysis'],['practice','Re-attempt Mode'],['key','Answer Key and Solutions']];
@@ -41,7 +41,7 @@
   $('nav').innerHTML=tabs.map(([id,name])=>'<button data-tab="'+id+'">'+name+'</button>').join('');
   document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{go(b.dataset.tab);window.scrollTo(0,0)});
   $('paperTitle').textContent=data.title;
-  $('paperMeta').textContent='Class 10 · '+(data.subject||'Science')+' · Paper '+data.number;
+  $('paperMeta').textContent='Class 10 · '+(data.subject||'Science')+' · Paper '+data.number+(data.reviewDate?' · Reviewed '+data.reviewDate:'');
   const ratio=pct(total.score,total.max);
   $('hero').innerHTML='<div class="hero-inner"><div class="gaugebox"><svg class="gauge" viewBox="0 0 260 145" role="img" aria-label="Score '+fmt(total.score)+' out of '+total.max+'"><path d="M 24 118 A 106 106 0 0 1 236 118" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/><path d="M 24 118 A 106 106 0 0 1 236 118" pathLength="100" fill="none" stroke="#008fc3" stroke-width="13" stroke-linecap="round" stroke-dasharray="'+ratio+' 100"/><text x="130" y="79" text-anchor="middle" fill="#344553" font-size="18">Score</text><text x="130" y="111" text-anchor="middle" fill="#202a35" font-size="29">'+fmt(total.score)+'/'+total.max+'</text></svg>'+statusLine()+'</div><div><div class="hero-panel">Score percentage<b>'+fmt(ratio)+'%</b></div><span class="hero-sub">Rank not available</span></div></div>';
   $('compact').innerHTML='<b>Score: '+fmt(total.score)+'/'+total.max+'</b> '+statusLine();
@@ -67,7 +67,8 @@
     return '<div class="stack">'+items.filter(s=>s.n).map(s=>'<span title="'+esc(s.name)+'" style="width:'+pct(s.n,n)+'%;background:'+s.color+'">'+s.n+'</span>').join('')+'</div>';
   }
   // An estimate based on response format and marks, not a measured difficulty.
-  const difficulty = q => q.options?'Easy':q.max<=2?'Medium':'Hard';
+  const questionType = q => q.type||(q.options?'Multiple choice':'Written response');
+  const difficulty = q => questionType(q)==='Multiple choice'?'Easy':questionType(q)==='Mixed response'||q.max<=2?'Medium':'Hard';
   function difficultyRows() {
     return legend(states)+['Easy','Medium','Hard'].map(name=>{
       const a=qs.filter(q=>difficulty(q)===name);
@@ -80,10 +81,13 @@
       ['Rank','—','not available','green'],
       ['Time taken','—','not recorded','purple']
     ].map(([label,n,unit,c],i)=>'<div class="card metric"><h2>'+label+'</h2><div class="num '+c+'">'+n+' <small>'+unit+'</small></div>'+(i===0?'<small>'+fmt(ratio)+'% of available marks</small>':'')+'</div>').join('')+'</div>'+
-    '<div class="card"><div class="head plain"><h2>Feedback Spotlight</h2><button class="btn" id="spotHelp">How it works</button></div><div class="ring-layout">'+donut(errorGroups,errors.length,'Questions with deductions')+'<div>'+errorGroups.map((s,i)=>'<button class="spot" data-error="'+i+'"><span class="pct">'+fmt(pct(s.n,errors.length))+'%</span><span>'+s.name+'<small>'+s.n+' questions</small></span><span class="arrow">›</span></button>').join('')+'</div></div><div id="spotNote" hidden class="notice">Feedback groups use the notes from the review. Carbon credit is excluded from deductions.</div></div>'+
+      '<div class="card"><div class="head plain"><h2>Feedback Spotlight</h2><button class="btn" id="spotHelp">How it works</button></div><div class="ring-layout">'+donut(errorGroups,errors.length,'Questions with deductions')+'<div>'+errorGroups.map((s,i)=>'<button class="spot" data-error="'+i+'"><span class="pct">'+fmt(pct(s.n,errors.length))+'%</span><span>'+s.name+'<small>'+s.n+' questions</small></span><span class="arrow">›</span></button>').join('')+'</div></div><div id="spotNote" hidden class="notice">Feedback groups use the notes from the review. Fully exempt questions are excluded from deductions.</div></div>'+
     '<div class="grid two"><div class="card"><h2>Subject score</h2>'+subjectBars()+'</div><div class="card"><h2>Difficulty analysis</h2>'+difficultyRows()+'</div></div>'+
     '<div class="card"><div class="head"><h2>Marks by question</h2><span class="tag">Select a bar to review</span></div><div id="paceChart"></div></div>'+
     '<div class="grid two"><div class="card"><h2>Exam timing</h2><p class="muted-note">Time per question and total time were not recorded.</p></div><div class="card"><h2>Review notes</h2><p class="muted-note">'+esc(data.reviewNote||'Scores are board-style estimates.')+'</p><button class="btn primary" id="reviewAll">Review questions</button></div></div>';
+    if(data.documents?.length) {
+      $('summaryContent').insertAdjacentHTML('beforeend','<div class="card"><h2>Paper documents</h2><p class="muted-note">Open a PDF in your browser or download it for later. Public copies omit identifying details.</p>'+data.documents.map(d=>'<div class="document-row"><div class="row"><b>'+esc(d.name)+'</b><a class="btn" href="'+esc(d.url)+'" target="_blank" rel="noopener">Open PDF ↗</a></div><details><summary>Preview PDF</summary><object class="pdf-preview" data="'+esc(d.url)+'" type="application/pdf"><a href="'+esc(d.url)+'">Open PDF</a></object></details></div>').join('')+'</div>');
+    }
     $('spotHelp').onclick=()=>{$('spotNote').hidden=!$('spotNote').hidden};
     document.querySelectorAll('[data-error]').forEach(b=>b.onclick=()=>{qSubject='all';qStatus='deductions';qType='all';qSelected=errors.find(q=>errorGroup(q)===errorGroups[+b.dataset.error].name)?.id;go('questions',true)});
     $('reviewAll').onclick=()=>{qSubject='all';qStatus='all';qSelected=null;go('questions',true)};
@@ -132,7 +136,7 @@
     return '<div class="question-grid">'+list.map(q=>'<button class="qnum '+state(q)+(q.id===selected?' selected':'')+'" data-'+attr+'="'+q.id+'" title="Question '+q.id+' · '+fmt(q.score)+'/'+q.max+'">'+q.id+'</button>').join('')+'</div>';
   }
   function detail(q) {
-    return '<div class="question-detail"><div class="row"><h3>Question '+q.id+' · '+esc(q.subject)+'</h3><b>'+fmt(q.score)+' / '+q.max+'</b></div><div class="tag">'+esc(q.chapter)+'</div><p><b>'+esc(q.prompt)+'</b></p><p><b>Submitted answer</b></p><div class="answer">'+esc(q.given)+'</div><p>'+esc(q.note)+'</p><details><summary>Model answer</summary><div class="answer">'+esc(q.answer)+'</div></details></div>';
+    return '<div class="question-detail"><div class="row"><h3>Question '+q.id+' · '+esc(q.subject)+'</h3><b>'+fmt(q.score)+' / '+q.max+'</b></div><div class="tag">'+esc(q.chapter)+'</div><p><b>'+esc(q.prompt)+'</b></p><p><b>Submitted answer</b></p><div class="answer">'+esc(q.given)+'</div><p>'+esc(q.note)+'</p>'+(q.parts?.length?'<div class="answer">'+q.parts.map(p=>'<div class="row"><span>'+esc(p.label)+'</span><b>'+esc(p.marks)+'</b></div>').join('')+'</div>':'')+'<details><summary>Model answer</summary><div class="answer">'+esc(q.answer)+'</div></details></div>';
   }
   function bindGrid(attr, fn) {
     document.querySelectorAll('[data-'+attr+']').forEach(b=>b.onclick=()=>fn(+b.dataset[attr.replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]));
@@ -154,13 +158,13 @@
     bindGrid('chapter-q',id=>{$('chapterDetail').innerHTML=detail(qs.find(q=>q.id===id));$('chapterDetail').scrollIntoView({block:'nearest'})});
   }
   function renderQuestions() {
-    let list=qs.filter(q=>(qSubject==='all'||q.subject===qSubject)&&(qStatus==='all'||(qStatus==='deductions'?(!q.waiver&&q.score<q.max):state(q)===qStatus))&&(qType==='all'||(qType==='choice'?!!q.options:!q.options)));
+    let list=qs.filter(q=>(qSubject==='all'||q.subject===qSubject)&&(qStatus==='all'||(qStatus==='deductions'?(!q.waiver&&q.score<q.max):state(q)===qStatus))&&(qType==='all'||questionType(q)===({choice:'Multiple choice',written:'Written response',mixed:'Mixed response'})[qType]));
     if(!list.some(q=>q.id===qSelected))qSelected=null;
     const chartList=qs.filter(q=>qSubject==='all'||q.subject===qSubject);
-    const chartGroups=(analysisMode==='type'?['Multiple choice','Written response']:['Easy','Medium','Hard']).map(name=>({name,items:chartList.filter(q=>(analysisMode==='type'?(q.options?'Multiple choice':'Written response'):difficulty(q))===name)})).filter(g=>g.items.length);
+    const chartGroups=(analysisMode==='type'?['Multiple choice','Written response','Mixed response']:['Easy','Medium','Hard']).map(name=>({name,items:chartList.filter(q=>(analysisMode==='type'?questionType(q):difficulty(q))===name)})).filter(g=>g.items.length);
     const chartSeries=states.map(s=>({name:s.name,color:s.color,value:g=>g.items.filter(q=>state(q)===s.key).length}));
     const chartMax=Math.max(5,Math.ceil(Math.max(...chartGroups.map(g=>g.items.length),0)/5)*5);
-    $('questionContent').innerHTML='<div class="card"><div class="head"><h2>Question Analysis</h2><select id="qSubject" aria-label="Subject">'+subjectOptions(qSubject)+'</select></div><div class="toolbar"><select id="qStatus" aria-label="Result">'+options([['all','All results'],['deductions','With deductions'],...states.map(s=>[s.key,s.name])],qStatus)+'</select><select id="qType" aria-label="Question type">'+options([['all','All question types'],['choice','Multiple choice'],['written','Written response']],qType)+'</select></div>'+
+    $('questionContent').innerHTML='<div class="card"><div class="head"><h2>Question Analysis</h2><select id="qSubject" aria-label="Subject">'+subjectOptions(qSubject)+'</select></div><div class="toolbar"><select id="qStatus" aria-label="Result">'+options([['all','All results'],['deductions','With deductions'],...states.map(s=>[s.key,s.name])],qStatus)+'</select><select id="qType" aria-label="Question type">'+options([['all','All question types'],['choice','Multiple choice'],['written','Written response'],['mixed','Mixed response']],qType)+'</select></div>'+
       '<div class="chapter-tabs">'+[['type','Question type'],['difficulty','Difficulty']].map(([k,n])=>'<button data-mode="'+k+'" class="'+(analysisMode===k?'active':'')+'">'+n+'</button>').join('')+'</div>'+chart(chartGroups,chartSeries,chartMax)+(analysisMode==='difficulty'?'<p class="muted-note">Difficulty is estimated from format and marks.</p>':'')+
       '<h3>Questions</h3>'+grid(list,qSelected,'question-q')+(qSelected?detail(qs.find(q=>q.id===qSelected)):'<p class="muted-note">Select a question to view its feedback.</p>')+'</div>';
     $('qSubject').onchange=e=>{qSubject=e.target.value;qSelected=null;renderQuestions()};
@@ -186,6 +190,7 @@
     if(!list.some(q=>q.id===practiceId))practiceId=list[0].id;
     const q=qs.find(x=>x.id===practiceId),a=attempts[q.id]||{};
     $('practiceContent').innerHTML='<div class="subtabs">'+subjects.map(s=>'<button class="btn '+(s===practiceSubject?'active':'')+'" data-practice-subject="'+esc(s)+'">'+esc(s)+'</button>').join('')+'</div><div class="grid two"><div class="card"><h2>Question '+q.id+'</h2><p style="margin:12px 0">'+esc(q.prompt)+'</p>'+
+      (data.documents?.length?'<p class="muted-note"><a href="'+esc(data.documents[0].url)+'" target="_blank" rel="noopener">Open the question paper for the complete question and options ↗</a></p>':'')+
       (q.options?q.options.map((o,i)=>'<label class="option"><input type="radio" name="choice" value="'+i+'" '+(a.choice===i?'checked':'')+'> '+esc(o)+'</label>').join(''):'<textarea id="written" placeholder="Write your answer">'+esc(a.written||'')+'</textarea>')+
       '<div class="toolbar" style="margin-top:12px"><button class="btn primary" id="check">'+(q.options?'Check answer':'Show model answer')+'</button><button class="btn" id="clear">Clear</button></div><div id="practiceFeedback"></div></div><div class="card"><h2>'+esc(practiceSubject)+'</h2>'+grid(list,practiceId,'practice-q')+'</div></div>';
     document.querySelectorAll('[data-practice-subject]').forEach(b=>b.onclick=()=>{practiceSubject=b.dataset.practiceSubject;practiceId=0;renderPractice()});

@@ -5,14 +5,98 @@
       "title": "Class 10 Science Sample Question Paper 01",
       "subject": "Science",
       "scope": "Full syllabus",
-      "areas": ["Biology", "Chemistry", "Physics"],
-      "chapters": ["Our Environment", "Control and Coordination", "Life Processes", "Heredity", "Reproduction", "Acids, Bases and Salts", "Metals and Non-metals", "Chemical Reactions and Equations", "Carbon and Its Compounds", "Electricity", "Magnetic Effects of Electric Current", "Light – Reflection and Refraction", "Human Eye and the Colourful World"],
+      "areas": [
+        "Biology",
+        "Chemistry",
+        "Physics"
+      ],
+      "chapters": [
+        "Our Environment",
+        "Control and Coordination",
+        "Life Processes",
+        "Heredity",
+        "Reproduction",
+        "Acids, Bases and Salts",
+        "Metals and Non-metals",
+        "Chemical Reactions and Equations",
+        "Carbon and Its Compounds",
+        "Electricity",
+        "Magnetic Effects of Electric Current",
+        "Light – Reflection and Refraction",
+        "Human Eye and the Colourful World"
+      ],
       "score": 64,
       "maximum": 80,
       "sections": [
-        { "name": "Biology", "score": 22.5, "maximum": 30 },
-        { "name": "Chemistry", "score": 23.5, "maximum": 25 },
-        { "name": "Physics", "score": 18, "maximum": 25 }
+        {
+          "name": "Biology",
+          "score": 22.5,
+          "maximum": 30
+        },
+        {
+          "name": "Chemistry",
+          "score": 23.5,
+          "maximum": 25
+        },
+        {
+          "name": "Physics",
+          "score": 18,
+          "maximum": 25
+        }
+      ]
+    },
+    {
+      "number": "02",
+      "title": "Class 10 Hindi (A) Sample Paper 01",
+      "subject": "Hindi (A)",
+      "scope": "Full syllabus",
+      "reviewDate": "26 Dec 2026",
+      "areas": [
+        "Reading",
+        "Grammar",
+        "Literature",
+        "Writing"
+      ],
+      "chapters": [
+        "Unseen prose",
+        "Unseen poetry",
+        "Sentence structure",
+        "Voice",
+        "Word classes",
+        "Figures of speech",
+        "Prose extract",
+        "Prose short answers",
+        "Verse extract",
+        "Poetry short answers",
+        "Supplementary reader",
+        "Paragraph writing",
+        "Formal letter",
+        "Email or résumé",
+        "Message or advertisement"
+      ],
+      "score": 60,
+      "maximum": 80,
+      "sections": [
+        {
+          "name": "Reading",
+          "score": 11,
+          "maximum": 14
+        },
+        {
+          "name": "Grammar",
+          "score": 10.5,
+          "maximum": 16
+        },
+        {
+          "name": "Literature",
+          "score": 22.5,
+          "maximum": 30
+        },
+        {
+          "name": "Writing",
+          "score": 16,
+          "maximum": 20
+        }
       ]
     }
   ]

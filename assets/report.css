@@ -14,3 +14,4 @@ nav button,.btn,.qnum,.spot{transition:background-color .16s ease,color .16s eas
 .chart-wrap svg{animation:chart-in .28s ease-out}
 @keyframes chart-in{from{opacity:.55}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.document-row{border-top:1px solid var(--line);padding:14px 0}.document-row summary{cursor:pointer;color:var(--blue);margin:8px 0}.pdf-preview{width:100%;height:65vh;border:1px solid var(--line);border-radius:8px}.document-row .btn{text-decoration:none}
