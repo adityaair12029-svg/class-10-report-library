@@ -431,6 +431,9 @@ app.post('/api/check-paper', async (req, res) => {
         aBlock,
       ],
       store: false,
+      generation_config: {
+        thinking_level: 'low',
+      },
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -503,15 +506,347 @@ app.post('/api/check-paper', async (req, res) => {
     fs.writeFileSync(path.join(userReportsDir, `${number}.json`), JSON.stringify(fullReport, null, 2));
     res.status(201).json({ report: fullReport });
   } catch (err) {
-    console.error('[check-paper]', err);
-    const status = err.status || (String(err.message || '').includes('API_KEY') ? 401 : 500);
-    let message = err.message || 'Failed to check paper with AI.';
-    if (status === 403 || message.includes('PERMISSION_DENIED') || message.includes('API_KEY_INVALID')) {
+    console.error('[check-paper]', err?.name, err?.statusCode || err?.status, err?.body || err?.message);
+    const rawBody = typeof err?.body === 'string' ? err.body : '';
+    let apiErrMessage = '';
+    let apiErrReason = '';
+    if (rawBody) {
+      try {
+        const parsedErr = JSON.parse(rawBody);
+        const item = Array.isArray(parsedErr) ? parsedErr[0] : parsedErr;
+        apiErrMessage = item?.error?.message || '';
+        const details = Array.isArray(item?.error?.details) ? item.error.details : [];
+        const info = details.find(d => d?.reason);
+        apiErrReason = info?.reason || '';
+      } catch {
+        // leave empty
+      }
+    }
+    const combined = `${apiErrReason} ${apiErrMessage} ${err?.message || ''}`;
+    let status = Number(err?.statusCode || err?.status) || 500;
+    let message = apiErrMessage || err?.message || 'Failed to check paper with AI.';
+    if (
+      status === 403 ||
+      apiErrReason === 'API_KEY_INVALID' ||
+      combined.includes('PERMISSION_DENIED') ||
+      combined.includes('API_KEY_INVALID') ||
+      combined.includes('API key not valid')
+    ) {
+      status = status === 403 ? 403 : 400;
       message = 'Invalid or unauthorized Gemini API key. Check your key in Settings > Secrets.';
-    } else if (message.includes('RESOURCE_EXHAUSTED') || message.includes('429')) {
+    } else if (status === 429 || combined.includes('RESOURCE_EXHAUSTED')) {
+      status = 429;
       message = 'AI quota limit reached. Please wait a moment and try again or check billing in Settings > Secrets.';
+    } else if (combined.includes('GEMINI_API_KEY is not configured')) {
+      message = 'GEMINI_API_KEY is not configured. Check your key in Settings > Secrets.';
     }
     res.status(status).json({ error: message });
+  }
+});
+
+function sendGeminiError(res, err, fallbackMessage = 'AI request failed.') {
+  console.error('[gemini]', err?.name, err?.statusCode || err?.status, err?.body || err?.message);
+  const rawBody = typeof err?.body === 'string' ? err.body : '';
+  let apiErrMessage = '';
+  let apiErrReason = '';
+  if (rawBody) {
+    try {
+      const parsedErr = JSON.parse(rawBody);
+      const item = Array.isArray(parsedErr) ? parsedErr[0] : parsedErr;
+      apiErrMessage = item?.error?.message || '';
+      const details = Array.isArray(item?.error?.details) ? item.error.details : [];
+      const info = details.find(d => d?.reason);
+      apiErrReason = info?.reason || '';
+    } catch {
+      // ignore non-JSON body
+    }
+  }
+  const combined = `${apiErrReason} ${apiErrMessage} ${err?.message || ''}`;
+  let status = Number(err?.statusCode || err?.status) || 500;
+  let message = apiErrMessage || err?.message || fallbackMessage;
+  if (
+    status === 403 ||
+    apiErrReason === 'API_KEY_INVALID' ||
+    combined.includes('PERMISSION_DENIED') ||
+    combined.includes('API_KEY_INVALID') ||
+    combined.includes('API key not valid')
+  ) {
+    status = status === 403 ? 403 : 400;
+    message = 'Invalid or unauthorized Gemini API key. Check your key in Settings > Secrets.';
+  } else if (status === 429 || combined.includes('RESOURCE_EXHAUSTED') || combined.includes('too_many_requests')) {
+    status = 429;
+    message = 'AI rate limit or quota reached. Please wait ~30 seconds and try again.';
+  } else if (combined.includes('GEMINI_API_KEY is not configured')) {
+    message = 'GEMINI_API_KEY is not configured. Check your key in Settings > Secrets.';
+  }
+  return res.status(status).json({ error: message });
+}
+
+// --- Multi-turn Gemini Chatbot (free-tier models) ---
+const ALLOWED_CHAT_MODELS = new Set(['gemini-helium', 'gemini-3.5-flash-lite']);
+const ROLE_INSTRUCTIONS = {
+  tutor: 'You are a supportive CBSE Class 10 board exam tutor. Explain concepts clearly with step-by-step reasoning, examples, and exam tips. Match the student\'s language (English, Hindi, or Hinglish).',
+  grader: 'You are a strict yet fair CBSE board examiner. Help students evaluate answers using marking-scheme keywords, step marks, and presentation tips.',
+  revision: 'You are a rapid revision coach. Summarize topics into crisp bullet points, mnemonics, key formulas, and likely 1–3 mark exam questions.',
+  hindi: 'You are a Class 10 Hindi (A) teacher. Answer literature, grammar (vyakaran), and writing questions in accurate, clear Devanagari Hindi with concise English explanations when helpful.',
+};
+
+app.post('/api/chat', async (req, res) => {
+  try {
+    const model = String(req.body?.model || 'gemini-helium');
+    if (!ALLOWED_CHAT_MODELS.has(model)) {
+      return res.status(400).json({ error: 'Selected model requires a paid API key. Use gemini-helium or gemini-3.5-flash-lite.' });
+    }
+    const role = String(req.body?.role || 'tutor');
+    const customSys = String(req.body?.systemInstruction || '').trim().slice(0, 1200);
+    const systemInstruction = customSys || ROLE_INSTRUCTIONS[role] || ROLE_INSTRUCTIONS.tutor;
+    const rawMessages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-20) : [];
+    const messages = rawMessages
+      .filter(m => m && (m.role === 'user' || m.role === 'model') && String(m.text || '').trim())
+      .map(m => ({ role: m.role, text: String(m.text).slice(0, 8000) }));
+
+    if (!messages.length || messages[messages.length - 1].role !== 'user') {
+      return res.status(400).json({ error: 'Provide a user message to send.' });
+    }
+
+    const thinkingReq = String(req.body?.thinkingLevel || '');
+    const generationConfig = model === 'gemini-3.5-flash-lite'
+      ? { thinking_level: 'minimal' }
+      : (['minimal', 'low', 'medium', 'high'].includes(thinkingReq) ? { thinking_level: thinkingReq } : { thinking_level: 'low' });
+
+    const input = messages.map(m =>
+      m.role === 'user'
+        ? { type: 'user_input', content: [{ type: 'text', text: m.text }] }
+        : { type: 'model_output', content: [{ type: 'text', text: m.text }] }
+    );
+
+    const ai = getAiClient();
+    const interaction = await ai.interactions.create({
+      model,
+      system_instruction: systemInstruction,
+      input,
+      generation_config: generationConfig,
+      store: false,
+    });
+
+    const reply = interaction.output_text?.trim();
+    if (!reply) throw new Error('No response returned by the model.');
+    res.json({ reply, model });
+  } catch (err) {
+    sendGeminiError(res, err, 'Failed to get chat response.');
+  }
+});
+
+// --- Analyze Documents & Files (.pdf, .docx, .xlsx, .pptx, text, image) ---
+const DOC_MIME_MAP = {
+  '.pdf': 'application/pdf',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.txt': 'text/plain',
+  '.csv': 'text/csv',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+};
+const ALLOWED_DOC_MIMES = new Set(Object.values(DOC_MIME_MAP));
+
+app.post('/api/analyze-doc', async (req, res) => {
+  try {
+    const file = req.body?.file;
+    if (!file || typeof file !== 'object') {
+      return res.status(400).json({ error: 'Please upload a file to analyze.' });
+    }
+    const name = String(file.name || 'document').slice(0, 140);
+    const ext = path.extname(name).toLowerCase();
+    let mimeType = String(file.mimeType || '').toLowerCase();
+    if (!ALLOWED_DOC_MIMES.has(mimeType) && DOC_MIME_MAP[ext]) {
+      mimeType = DOC_MIME_MAP[ext];
+    }
+    if (!ALLOWED_DOC_MIMES.has(mimeType)) {
+      return res.status(400).json({ error: 'Supported formats: PDF, DOCX, XLSX, PPTX, TXT, CSV, PNG, JPG, WebP.' });
+    }
+    const base64 = String(file.data || '').replace(/^data:[^;]+;base64,/, '');
+    if (!base64) return res.status(400).json({ error: 'Uploaded file is empty.' });
+    const buf = Buffer.from(base64, 'base64');
+    if (buf.length > MAX_FILE_BYTES) {
+      return res.status(400).json({ error: 'File exceeds the 18 MB limit.' });
+    }
+
+    const mode = ['summary', 'extract', 'qa'].includes(req.body?.mode) ? req.body.mode : 'summary';
+    const question = String(req.body?.question || '').trim().slice(0, 2000);
+    const prompt = mode === 'extract'
+      ? `Analyze the attached file "${name}" and extract all structured data clearly (tables, headings, key numbers, dates, formulas, questions & marks) using clean formatted Markdown tables and bullet lists.${question ? `\nFocus on: ${question}` : ''}`
+      : mode === 'qa'
+        ? `Answer the following question strictly grounded in the attached file "${name}". Quote relevant sections/numbers where helpful and say clearly if the file does not contain the answer.\n\nQuestion: ${question || 'What are the most important details in this file?'}`
+        : `Summarize the attached file "${name}" into: (1) Brief Overview, (2) Key Points & Takeaways, (3) Important Terms / Formulas / Facts, and (4) Recommended Study or Action Items.${question ? `\nAdditional focus: ${question}` : ''}`;
+
+    const fileBlock = mimeType === 'text/plain' || mimeType === 'text/csv'
+      ? { type: 'text', text: `--- FILE CONTENT (${name}) ---\n${buf.toString('utf8').slice(0, 120000)}` }
+      : mimeType.startsWith('image/')
+        ? { type: 'image', mime_type: mimeType, data: base64 }
+        : { type: 'document', mime_type: mimeType, data: base64 };
+
+    const ai = getAiClient();
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      input: [
+        { type: 'text', text: prompt },
+        fileBlock,
+      ],
+      generation_config: { thinking_level: 'low' },
+      store: false,
+    });
+
+    const result = interaction.output_text?.trim();
+    if (!result) throw new Error('The analyzer returned an empty response.');
+    res.json({ result, fileName: name, mimeType });
+  } catch (err) {
+    sendGeminiError(res, err, 'Failed to analyze document.');
+  }
+});
+
+// --- Smart Semantic Search & Match (gemini-embedding-2 + cosine similarity) ---
+const embeddingCache = new Map();
+
+function cosineSim(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length || !a.length) return 0;
+  let dot = 0, na = 0, nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  return na && nb ? dot / (Math.sqrt(na) * Math.sqrt(nb)) : 0;
+}
+
+async function embedOne(ai, content) {
+  const res = await ai.models.embedContent({
+    model: 'gemini-embedding-2',
+    contents: [content],
+  });
+  return res.embeddings?.[0]?.values || [];
+}
+
+function buildSearchCorpus() {
+  const reports = loadAllReports();
+  const docs = [];
+  for (const r of reports) {
+    for (const q of (r.questions || [])) {
+      const text = `Paper ${r.number} (${r.subject}) - ${q.subject} - ${q.chapter}. Q${q.id}: ${q.prompt}. Answer: ${q.answer}. Student: ${q.given}. Feedback: ${q.note}`;
+      docs.push({
+        key: `${r.number}:${q.id}:${text.length}`,
+        paper: r.number,
+        paperTitle: r.title,
+        paperSource: r.source,
+        id: q.id,
+        subject: q.subject || r.subject,
+        chapter: q.chapter || 'General',
+        score: q.score,
+        max: q.max,
+        tag: q.tag || '',
+        prompt: q.prompt || '',
+        given: q.given || '',
+        note: q.note || '',
+        answer: q.answer || '',
+        text,
+      });
+    }
+  }
+  return docs;
+}
+
+app.post('/api/semantic-search', async (req, res) => {
+  try {
+    const query = String(req.body?.query || '').trim().slice(0, 1000);
+    const media = req.body?.media; // optional { mimeType, data } for image/audio query
+    if (!query && !media?.data) {
+      return res.status(400).json({ error: 'Enter a search query or attach an image/audio clip.' });
+    }
+    const ai = getAiClient();
+
+    let queryInput;
+    if (media?.data && media?.mimeType) {
+      const allowedMedia = new Set(['image/png', 'image/jpeg', 'image/webp', 'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/ogg', 'audio/webm']);
+      const mm = String(media.mimeType).toLowerCase();
+      if (!allowedMedia.has(mm)) {
+        return res.status(400).json({ error: 'Supported media queries: PNG, JPG, WebP, MP3, WAV, OGG, WebM.' });
+      }
+      const b64 = String(media.data).replace(/^data:[^;]+;base64,/, '');
+      if (Buffer.from(b64, 'base64').length > 10 * 1024 * 1024) {
+        return res.status(400).json({ error: 'Media query exceeds 10 MB limit.' });
+      }
+      queryInput = query ? { parts: [{ text: query }, { inlineData: { data: b64, mimeType: mm } }] } : { inlineData: { data: b64, mimeType: mm } };
+    } else {
+      queryInput = query;
+    }
+
+    const qVec = await embedOne(ai, queryInput);
+    if (!qVec.length) throw new Error('Could not compute query embedding.');
+
+    const corpus = buildSearchCorpus();
+    const missing = corpus.filter(d => !embeddingCache.has(d.key));
+    // Embed missing items in small parallel batches
+    const BATCH = 6;
+    for (let i = 0; i < missing.length; i += BATCH) {
+      const slice = missing.slice(i, i + BATCH);
+      const vecs = await Promise.all(slice.map(d => embedOne(ai, d.text)));
+      slice.forEach((d, idx) => {
+        if (vecs[idx]?.length) embeddingCache.set(d.key, vecs[idx]);
+      });
+    }
+
+    const limit = Math.min(25, Math.max(3, Number(req.body?.limit) || 12));
+    const matches = corpus
+      .map(d => {
+        const vec = embeddingCache.get(d.key);
+        const similarity = vec ? cosineSim(qVec, vec) : 0;
+        const { text: _t, key: _k, ...pub } = d;
+        return { ...pub, similarity: Number((similarity * 100).toFixed(1)) };
+      })
+      .sort((a, b) => b.similarity - a.similarity)
+      .slice(0, limit);
+
+    res.json({ matches, indexedCount: corpus.length, newlyEmbedded: missing.length });
+  } catch (err) {
+    sendGeminiError(res, err, 'Semantic search failed.');
+  }
+});
+
+// --- Web Research (free-tier Search Grounding via gemini-helium) ---
+app.post('/api/web-research', async (req, res) => {
+  try {
+    const query = String(req.body?.query || '').trim().slice(0, 1500);
+    if (!query) return res.status(400).json({ error: 'Enter a research topic or question.' });
+    const ai = getAiClient();
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      system_instruction: 'Conduct thorough, accurate web research on the user\'s topic. Present a structured report with Overview, Key Findings, Important Details / Facts, and Practical Exam/Study Takeaways.',
+      input: query,
+      tools: [{ type: 'google_search' }],
+      store: false,
+    });
+    const text = interaction.output_text?.trim() || '';
+    const seenUrls = new Set();
+    const sources = [];
+    for (const step of interaction.steps ?? []) {
+      if (step.type === 'model_output') {
+        for (const block of step.content ?? []) {
+          if (block.type === 'text') {
+            for (const ann of block.annotations ?? []) {
+              if (ann.type === 'url_citation' && ann.url && !seenUrls.has(ann.url)) {
+                seenUrls.add(ann.url);
+                sources.push({ url: ann.url, title: ann.title || ann.url });
+              }
+            }
+          }
+        }
+      }
+    }
+    res.json({ report: text, sources });
+  } catch (err) {
+    sendGeminiError(res, err, 'Web research failed.');
   }
 });
 

@@ -123,6 +123,19 @@ h3{font-size:16px;letter-spacing:-.02em;margin:0 0 4px}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
 th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.chat-wrap{display:flex;flex-direction:column;height:56vh;min-height:360px;background:var(--input-bg);border:1px solid var(--input-border);border-radius:14px;overflow:hidden}
+.chat-thread{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:84%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;line-height:1.5;font-size:14px;word-wrap:break-word}
+.msg.user{align-self:flex-end;background:#008dc4;color:#fff;border-bottom-right-radius:4px}
+[data-theme="dark"] .msg.user{background:#0284c7}
+.msg.model{align-self:flex-start;background:var(--soft);color:var(--ink);border-bottom-left-radius:4px}
+.msg-meta{font-size:11px;opacity:.75;margin-bottom:3px;font-weight:650}
+.chat-composer{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:var(--paper)}
+.chat-composer input{flex:1;background:var(--input-bg);border:1px solid var(--input-border);border-radius:10px;padding:10px 12px;color:var(--ink);min-width:0}
+.md-out{background:var(--input-bg);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px;white-space:pre-wrap;line-height:1.6;font-size:14px;overflow-x:auto}
+.source-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.source-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--blue);border-radius:99px;padding:5px 11px;font-size:12px;font-weight:600;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.source-chip:hover{background:var(--soft)}
 footer{max-width:1240px;margin:auto;padding:0 22px 24px;font-size:12px;color:var(--muted)}
 #message{min-height:20px;font-size:13px;color:var(--teal);margin-top:8px}
 @media(max-width:900px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics,.two{grid-template-columns:1fr}.report{grid-template-columns:48px minmax(0,1fr) 100px}.actions{grid-column:2/-1}.chapter-item{grid-template-columns:1fr}}
@@ -147,6 +160,10 @@ footer{max-width:1240px;margin:auto;padding:0 22px 24px;font-size:12px;color:var
   <div class="hub-nav-inner" id="hubTabs">
     <button data-hub="library" class="active" data-i18n="tabLibrary">Library</button>
     <button data-hub="checker" data-i18n="tabChecker">AI Paper Checker</button>
+    <button data-hub="chat" data-i18n="tabChat">AI Tutor Chat</button>
+    <button data-hub="docs" data-i18n="tabDocs">Doc Analyzer</button>
+    <button data-hub="search" data-i18n="tabSearch">Smart Search</button>
+    <button data-hub="research" data-i18n="tabResearch">Web Research</button>
     <button data-hub="chapters" data-i18n="tabChapters">Weak Chapters</button>
     <button data-hub="mistakes" data-i18n="tabMistakes">Mistake Notebook</button>
     <button data-hub="timer" data-i18n="tabTimer">Exam Timer & Logs</button>
@@ -246,6 +263,123 @@ footer{max-width:1240px;margin:auto;padding:0 22px 24px;font-size:12px;color:var
         </div>
       </form>
       <div id="checkerStatus"></div>
+    </div>
+  </section>
+
+  <!-- AI TUTOR CHAT TAB -->
+  <section id="hub-chat" hidden>
+    <div class="card">
+      <div class="section-head">
+        <h2>AI Tutor Chat</h2>
+        <div class="actions">
+          <span class="tag">Multi-turn · Free tier</span>
+          <button type="button" class="btn small" id="clearChatBtn">Clear chat</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <select id="chatRole" aria-label="Chatbot role">
+          <option value="tutor">Role: Class 10 Tutor</option>
+          <option value="grader">Role: Board Examiner</option>
+          <option value="revision">Role: Revision Coach</option>
+          <option value="hindi">Role: Hindi (A) Teacher</option>
+          <option value="custom">Role: Custom instruction</option>
+        </select>
+        <select id="chatModel" aria-label="Gemini model">
+          <option value="gemini-helium">gemini-helium (General)</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast)</option>
+        </select>
+        <select id="chatThinking" aria-label="Thinking depth">
+          <option value="low">Depth: Low (fast)</option>
+          <option value="medium">Depth: Medium</option>
+          <option value="high">Depth: High (deep)</option>
+        </select>
+      </div>
+      <div class="field" id="customSysWrap" hidden>
+        <label for="chatCustomSys">Custom system instruction</label>
+        <textarea id="chatCustomSys" placeholder="Tell the tutor how to behave (e.g., always quiz me with 1 MCQ after each explanation)."></textarea>
+      </div>
+      <div class="chat-wrap">
+        <div class="chat-thread" id="chatThread"></div>
+        <form class="chat-composer" id="chatForm">
+          <input id="chatInput" type="text" placeholder="Ask any Class 10 doubt, concept, formula, or answer tip…" autocomplete="off">
+          <button type="submit" class="btn primary" id="chatSendBtn">Send</button>
+        </form>
+      </div>
+      <div id="chatStatus"></div>
+    </div>
+  </section>
+
+  <!-- DOCUMENT ANALYZER TAB -->
+  <section id="hub-docs" hidden>
+    <div class="card">
+      <div class="section-head"><h2>Analyze Docs &amp; Files</h2><span class="tag">PDF · DOCX · XLSX · PPTX</span></div>
+      <p class="muted" style="margin:0 0 14px">Upload study notes, worksheets, spreadsheets, or slide decks. Summarize key points, extract structured data, or ask grounded questions.</p>
+      <form id="docForm">
+        <div class="grid two">
+          <div class="field">
+            <label for="docFile">Upload File (.pdf, .docx, .xlsx, .pptx, .txt, .csv, image) *</label>
+            <input id="docFile" type="file" accept=".pdf,.docx,.xlsx,.pptx,.txt,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/csv,image/png,image/jpeg,image/webp" required>
+          </div>
+          <div class="field">
+            <label for="docMode">Analysis Mode</label>
+            <select id="docMode">
+              <option value="summary">Summarize key points</option>
+              <option value="extract">Extract structured data &amp; tables</option>
+              <option value="qa">Answer grounded question</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="docQuestion">Question or Focus Area (optional for summary/extract)</label>
+          <textarea id="docQuestion" placeholder="e.g. List all 5-mark questions, extract the formula sheet, or explain page 3."></textarea>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn primary" id="docSubmitBtn">Analyze File</button>
+          <button type="button" class="btn" id="docCopyBtn" hidden>Copy result</button>
+        </div>
+      </form>
+      <div id="docStatus"></div>
+      <div id="docOutput" class="md-out" hidden></div>
+    </div>
+  </section>
+
+  <!-- SMART SEARCH & MATCH TAB -->
+  <section id="hub-search" hidden>
+    <div class="card" style="margin-bottom:16px">
+      <div class="section-head"><h2>Smart Search &amp; Match</h2><span class="tag">gemini-embedding-2 · Cosine Similarity</span></div>
+      <p class="muted" style="margin:0 0 12px">Find semantically similar questions, concepts, and mistakes across all reports using text, image, or audio queries.</p>
+      <form id="semSearchForm">
+        <div class="toolbar">
+          <input id="semQuery" type="search" placeholder="e.g. how does light bend entering glass, carbon chapter grace, vyangya dialogue…">
+          <button type="submit" class="btn primary" id="semSearchBtn">Search &amp; Match</button>
+        </div>
+        <div class="field" style="margin-top:8px;margin-bottom:0">
+          <label for="semMedia">Optional Image or Audio Query (PNG, JPG, WebP, MP3, WAV, OGG, WebM)</label>
+          <input id="semMedia" type="file" accept="image/png,image/jpeg,image/webp,audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm">
+        </div>
+      </form>
+      <div id="semStatus"></div>
+    </div>
+    <div id="semResults"></div>
+  </section>
+
+  <!-- WEB RESEARCH TAB -->
+  <section id="hub-research" hidden>
+    <div class="card">
+      <div class="section-head"><h2>Web Research</h2><span class="tag">Search Grounded · Free tier</span></div>
+      <p class="muted" style="margin:0 0 14px">Research CBSE syllabus updates, marking schemes, exam strategies, or tough concepts with live cited web sources. (Uses Google Search grounding with <code>gemini-helium</code>; autonomous Deep Research requires a paid API key.)</p>
+      <form id="researchForm">
+        <div class="field">
+          <label for="researchQuery">Research Topic or Question *</label>
+          <textarea id="researchQuery" placeholder="e.g. Latest CBSE Class 10 Science competency-based question marking scheme and chapter weightage" required></textarea>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn primary" id="researchBtn">Run Web Research</button>
+        </div>
+      </form>
+      <div id="researchStatus"></div>
+      <div id="researchOutput" class="md-out" hidden></div>
+      <div id="researchSources" class="source-chips"></div>
     </div>
   </section>
 
@@ -383,9 +517,9 @@ let timerLogs=readJson('class10-timer-logs',[]);
 
 // i18n
 const I18N={
-  en:{brand:'Study Analytics',tagline:'Class 10 · Practice workspace',tabLibrary:'Library',tabChecker:'AI Paper Checker',tabChapters:'Weak Chapters',tabMistakes:'Mistake Notebook',tabTimer:'Exam Timer & Logs',tabBackup:'Backup & Goal',eyebrow:'Class 10 · Sample papers',heroTitle:'Report Library',heroDesc:'Check new PDFs with AI, track repeated weak chapters, drill mistakes, time mock attempts, and revisit every solution in one place.',paperPerf:'Paper performance',paperPerfSub:'Recent papers in sequence',legendScore:'Percentage of marks',legendTarget:'Target goal',subjectBreak:'Subject breakdown',subjectBreakSub:'Combined section scores across all papers',allReports:'All reports',checkNewPaper:'+ Check new PDF',checkerTitle:'AI Paper Checker',checkerDesc:'Upload your Question Paper and Handwritten Answer Sheet (PDF or photo). Gemini analyzes every question, awards step-wise marks, writes model answers, and adds the complete report straight to your library.',chaptersTitle:'Cross-Paper Weak Chapters',chaptersDesc:'Combined marks for every chapter across all your reviewed papers. Mark chapters as revised or needing practice.',mistakesTitle:'Mistake Notebook',mistakesDesc:'Every wrong or partial-mark question from all papers. Add your personal takeaway notes and jump right into retry mode.',footer:'Class 10 Report Library · Scores reflect the reviewed answer sheets. Practice entries, notes, and logs are saved in this browser; AI-checked reports are saved on the server.'},
-  hi:{brand:'स्टडी एनालिटिक्स',tagline:'कक्षा 10 · अभ्यास कार्यक्षेत्र',tabLibrary:'लाइब्रेरी',tabChecker:'AI कॉपी चेकर',tabChapters:'कमज़ोर अध्याय',tabMistakes:'गलती नोटबुक',tabTimer:'परीक्षा टाइमर',tabBackup:'बैकअप और लक्ष्य',eyebrow:'कक्षा 10 · सैंपल पेपर',heroTitle:'रिपोर्ट लाइब्रेरी',heroDesc:'नए PDF AI से जाँचें, कमज़ोर अध्यायों को ट्रैक करें, गलतियों का दोबारा अभ्यास करें और सभी हल एक जगह देखें।',paperPerf:'पेपर प्रदर्शन',paperPerfSub:'क्रम के अनुसार पेपर अंक',legendScore:'प्रतिशत अंक',legendTarget:'लक्ष्य स्कोर',subjectBreak:'विषय विश्लेषण',subjectBreakSub:'सभी पेपर के संयुक्त अनुभाग अंक',allReports:'सभी रिपोर्ट',checkNewPaper:'+ नया PDF जाँचें',checkerTitle:'AI कॉपी चेकर',checkerDesc:'अपना प्रश्न पत्र और हस्तलिखित उत्तर पुस्तिका (PDF या फ़ोटो) अपलोड करें। AI हर प्रश्न की बोर्ड-स्टाइल जाँच करके पूरी रिपोर्ट लाइब्रेरी में जोड़ देगा।',chaptersTitle:'कमज़ोर अध्याय ट्रैकर',chaptersDesc:'सभी पेपर में प्रत्येक अध्याय के संयुक्त अंक। अध्यायों की रिवीज़न स्थिति चिह्नित करें।',mistakesTitle:'गलती नोटबुक',mistakesDesc:'सभी पेपर के गलत या आंशिक अंक वाले प्रश्न। अपने नोट्स जोड़ें और तुरंत अभ्यास शुरू करें।',footer:'कक्षा 10 रिपोर्ट लाइब्रेरी · अभ्यास और नोट्स इस ब्राउज़र में सहेजे जाते हैं; AI रिपोर्ट सर्वर पर सेव होती हैं।'},
-  hinglish:{brand:'Study Analytics',tagline:'Class 10 · Practice Workspace',tabLibrary:'Library',tabChecker:'AI Copy Checker',tabChapters:'Weak Chapters',tabMistakes:'Galti Notebook',tabTimer:'Board Timer',tabBackup:'Backup & Goal',eyebrow:'Class 10 · Sample papers',heroTitle:'Report Library',heroDesc:'Naye PDFs AI se check karwao, weak chapters track karo, galtiyon ka retry practice karo aur 3-hour board timer use karo.',paperPerf:'Paper Performance',paperPerfSub:'Papers sequence mein',legendScore:'Score %',legendTarget:'Target goal',subjectBreak:'Subject Breakdown',subjectBreakSub:'Saare papers ka combined score',allReports:'Saari Reports',checkNewPaper:'+ Naya PDF Check Karo',checkerTitle:'AI Copy Checker',checkerDesc:'Question Paper aur Handwritten Answer Sheet (PDF ya photo) upload karo. Gemini har question step-wise check karke full report bana dega.',chaptersTitle:'Weak Chapters Tracker',chaptersDesc:'Saare papers mein har chapter ke combined marks. Mark karo kaunsa revised hai aur kisme practice chahiye.',mistakesTitle:'Galti Notebook',mistakesDesc:'Har paper ke galat ya partial marks wale questions. Apna note likho aur seedha retry mode kholo.',footer:'Class 10 Report Library · Practice, notes aur timer logs browser mein save hote hain; AI reports server par save hoti hain.'}
+  en:{brand:'Study Analytics',tagline:'Class 10 · Practice workspace',tabLibrary:'Library',tabChecker:'AI Paper Checker',tabChat:'AI Tutor Chat',tabDocs:'Doc Analyzer',tabSearch:'Smart Search',tabResearch:'Web Research',tabChapters:'Weak Chapters',tabMistakes:'Mistake Notebook',tabTimer:'Exam Timer & Logs',tabBackup:'Backup & Goal',eyebrow:'Class 10 · Sample papers',heroTitle:'Report Library',heroDesc:'Check new PDFs with AI, track repeated weak chapters, drill mistakes, time mock attempts, and revisit every solution in one place.',paperPerf:'Paper performance',paperPerfSub:'Recent papers in sequence',legendScore:'Percentage of marks',legendTarget:'Target goal',subjectBreak:'Subject breakdown',subjectBreakSub:'Combined section scores across all papers',allReports:'All reports',checkNewPaper:'+ Check new PDF',checkerTitle:'AI Paper Checker',checkerDesc:'Upload your Question Paper and Handwritten Answer Sheet (PDF or photo). Gemini analyzes every question, awards step-wise marks, writes model answers, and adds the complete report straight to your library.',chaptersTitle:'Cross-Paper Weak Chapters',chaptersDesc:'Combined marks for every chapter across all your reviewed papers. Mark chapters as revised or needing practice.',mistakesTitle:'Mistake Notebook',mistakesDesc:'Every wrong or partial-mark question from all papers. Add your personal takeaway notes and jump right into retry mode.',footer:'Class 10 Report Library · Scores reflect the reviewed answer sheets. Practice entries, notes, and logs are saved in this browser; AI-checked reports are saved on the server.'},
+  hi:{brand:'स्टडी एनालिटिक्स',tagline:'कक्षा 10 · अभ्यास कार्यक्षेत्र',tabLibrary:'लाइब्रेरी',tabChecker:'AI कॉपी चेकर',tabChat:'AI ट्यूटर चैट',tabDocs:'फ़ाइल विश्लेषक',tabSearch:'स्मार्ट खोज',tabResearch:'वेब रिसर्च',tabChapters:'कमज़ोर अध्याय',tabMistakes:'गलती नोटबुक',tabTimer:'परीक्षा टाइमर',tabBackup:'बैकअप और लक्ष्य',eyebrow:'कक्षा 10 · सैंपल पेपर',heroTitle:'रिपोर्ट लाइब्रेरी',heroDesc:'नए PDF AI से जाँचें, कमज़ोर अध्यायों को ट्रैक करें, गलतियों का दोबारा अभ्यास करें और सभी हल एक जगह देखें।',paperPerf:'पेपर प्रदर्शन',paperPerfSub:'क्रम के अनुसार पेपर अंक',legendScore:'प्रतिशत अंक',legendTarget:'लक्ष्य स्कोर',subjectBreak:'विषय विश्लेषण',subjectBreakSub:'सभी पेपर के संयुक्त अनुभाग अंक',allReports:'सभी रिपोर्ट',checkNewPaper:'+ नया PDF जाँचें',checkerTitle:'AI कॉपी चेकर',checkerDesc:'अपना प्रश्न पत्र और हस्तलिखित उत्तर पुस्तिका (PDF या फ़ोटो) अपलोड करें। AI हर प्रश्न की बोर्ड-स्टाइल जाँच करके पूरी रिपोर्ट लाइब्रेरी में जोड़ देगा।',chaptersTitle:'कमज़ोर अध्याय ट्रैकर',chaptersDesc:'सभी पेपर में प्रत्येक अध्याय के संयुक्त अंक। अध्यायों की रिवीज़न स्थिति चिह्नित करें।',mistakesTitle:'गलती नोटबुक',mistakesDesc:'सभी पेपर के गलत या आंशिक अंक वाले प्रश्न। अपने नोट्स जोड़ें और तुरंत अभ्यास शुरू करें।',footer:'कक्षा 10 रिपोर्ट लाइब्रेरी · अभ्यास और नोट्स इस ब्राउज़र में सहेजे जाते हैं; AI रिपोर्ट सर्वर पर सेव होती हैं।'},
+  hinglish:{brand:'Study Analytics',tagline:'Class 10 · Practice Workspace',tabLibrary:'Library',tabChecker:'AI Copy Checker',tabChat:'AI Tutor Chat',tabDocs:'Doc Analyzer',tabSearch:'Smart Search',tabResearch:'Web Research',tabChapters:'Weak Chapters',tabMistakes:'Galti Notebook',tabTimer:'Board Timer',tabBackup:'Backup & Goal',eyebrow:'Class 10 · Sample papers',heroTitle:'Report Library',heroDesc:'Naye PDFs AI se check karwao, weak chapters track karo, galtiyon ka retry practice karo aur 3-hour board timer use karo.',paperPerf:'Paper Performance',paperPerfSub:'Papers sequence mein',legendScore:'Score %',legendTarget:'Target goal',subjectBreak:'Subject Breakdown',subjectBreakSub:'Saare papers ka combined score',allReports:'Saari Reports',checkNewPaper:'+ Naya PDF Check Karo',checkerTitle:'AI Copy Checker',checkerDesc:'Question Paper aur Handwritten Answer Sheet (PDF ya photo) upload karo. Gemini har question step-wise check karke full report bana dega.',chaptersTitle:'Weak Chapters Tracker',chaptersDesc:'Saare papers mein har chapter ke combined marks. Mark karo kaunsa revised hai aur kisme practice chahiye.',mistakesTitle:'Galti Notebook',mistakesDesc:'Har paper ke galat ya partial marks wale questions. Apna note likho aur seedha retry mode kholo.',footer:'Class 10 Report Library · Practice, notes aur timer logs browser mein save hote hain; AI reports server par save hoti hain.'}
 };
 let lang=(()=>{try{const v=localStorage.getItem('class10-lang');return I18N[v]?v:'en'}catch(e){return 'en'}})();
 function applyLang(l){
@@ -414,10 +548,11 @@ el('themeToggle').addEventListener('click',()=>{const next=document.documentElem
 // Hub tab navigation
 function switchHub(name){
   document.querySelectorAll('#hubTabs button').forEach(b=>b.classList.toggle('active',b.dataset.hub===name));
-  ['library','checker','chapters','mistakes','timer','backup'].forEach(k=>{el('hub-'+k).hidden=k!==name});
+  ['library','checker','chat','docs','search','research','chapters','mistakes','timer','backup'].forEach(k=>{const n=el('hub-'+k);if(n)n.hidden=k!==name});
   if(name==='chapters')renderChapters();
   if(name==='mistakes')renderMistakes();
   if(name==='timer')renderLogs();
+  if(name==='chat')renderChat();
 }
 document.querySelectorAll('#hubTabs button').forEach(b=>b.onclick=()=>switchHub(b.dataset.hub));
 el('quickCheckBtn').onclick=()=>switchHub('checker');
@@ -676,9 +811,138 @@ async function loadLiveReports(){
   }
 }
 
+// --- AI Tutor Chat ---
+let chatHistory=readJson('class10-chat-history',[]);
+function renderChat(){
+  const thread=el('chatThread');
+  if(!chatHistory.length){
+    thread.innerHTML='<div class="msg model"><div class="msg-meta">AI Tutor</div>Ask me any Class 10 Science, Maths, Hindi, English, or Social Science question — or switch my role above to Board Examiner or Revision Coach!</div>';
+    return;
+  }
+  thread.innerHTML=chatHistory.map(m=>'<div class="msg '+(m.role==='user'?'user':'model')+'"><div class="msg-meta">'+(m.role==='user'?'You':esc(m.model||'gemini-helium'))+'</div>'+esc(m.text)+'</div>').join('');
+  thread.scrollTop=thread.scrollHeight;
+}
+el('chatRole').onchange=()=>{el('customSysWrap').hidden=el('chatRole').value!=='custom'};
+el('chatModel').onchange=()=>{el('chatThinking').hidden=el('chatModel').value==='gemini-3.5-flash-lite'};
+el('clearChatBtn').onclick=()=>{chatHistory=[];writeJson('class10-chat-history',chatHistory);el('chatStatus').innerHTML='';renderChat()};
+el('chatForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const text=el('chatInput').value.trim();
+  if(!text)return;
+  el('chatInput').value='';
+  chatHistory.push({role:'user',text});
+  writeJson('class10-chat-history',chatHistory);
+  renderChat();
+  const btn=el('chatSendBtn'),st=el('chatStatus');
+  btn.disabled=true;
+  st.innerHTML='<div class="status-box">Thinking…</div>';
+  try{
+    const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      model:el('chatModel').value,
+      role:el('chatRole').value,
+      thinkingLevel:el('chatThinking').value,
+      systemInstruction:el('chatRole').value==='custom'?el('chatCustomSys').value.trim():'',
+      messages:chatHistory.map(m=>({role:m.role,text:m.text}))
+    })});
+    const body=await res.json();
+    if(!res.ok)throw new Error(body.error||'Chat failed.');
+    chatHistory.push({role:'model',text:body.reply,model:body.model});
+    writeJson('class10-chat-history',chatHistory);
+    st.innerHTML='';
+    renderChat();
+  }catch(err){
+    st.innerHTML='<div class="status-box err">'+esc(err.message)+'</div>';
+  }finally{
+    btn.disabled=false;
+  }
+});
+
+// --- Analyze Docs & Files ---
+el('docForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const f=el('docFile').files[0];
+  if(!f)return;
+  const btn=el('docSubmitBtn'),st=el('docStatus'),out=el('docOutput'),copy=el('docCopyBtn');
+  btn.disabled=true;out.hidden=true;copy.hidden=true;
+  st.innerHTML='<div class="status-box">Analyzing '+esc(f.name)+' with gemini-helium…</div>';
+  try{
+    const payload=await readAsBase64(f);
+    const res=await fetch('/api/analyze-doc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      file:payload,
+      mode:el('docMode').value,
+      question:el('docQuestion').value.trim()
+    })});
+    const body=await res.json();
+    if(!res.ok)throw new Error(body.error||'Analysis failed.');
+    st.innerHTML='<div class="status-box ok">Analysis ready for <b>'+esc(body.fileName)+'</b>.</div>';
+    out.textContent=body.result;
+    out.hidden=false;
+    copy.hidden=false;
+  }catch(err){
+    st.innerHTML='<div class="status-box err">'+esc(err.message)+'</div>';
+  }finally{
+    btn.disabled=false;
+  }
+});
+el('docCopyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(el('docOutput').textContent);el('docStatus').innerHTML='<div class="status-box ok">Copied analysis to clipboard.</div>'}catch(e){}};
+
+// --- Smart Semantic Search & Match (gemini-embedding-2) ---
+el('semSearchForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const query=el('semQuery').value.trim();
+  const mf=el('semMedia').files[0];
+  if(!query&&!mf)return;
+  const btn=el('semSearchBtn'),st=el('semStatus'),results=el('semResults');
+  btn.disabled=true;
+  st.innerHTML='<div class="status-box">Computing embeddings &amp; matching across all reports…</div>';
+  try{
+    const media=mf?await readAsBase64(mf):undefined;
+    const res=await fetch('/api/semantic-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,media,limit:12})});
+    const body=await res.json();
+    if(!res.ok)throw new Error(body.error||'Semantic search failed.');
+    st.innerHTML='<div class="status-box ok">Matched across <b>'+body.indexedCount+'</b> questions (newly embedded: '+body.newlyEmbedded+').</div>';
+    results.innerHTML=(body.matches||[]).map(m=>{
+      const r={number:m.paper,source:m.paperSource};
+      return '<article class="mistake-card"><div class="row"><div><b>Paper '+esc(m.paper)+' · Q'+m.id+'</b> <span class="badge ok">'+m.similarity+'% match</span> <span class="badge neutral">'+fmt(m.score)+'/'+fmt(m.max)+'</span></div><a class="btn small primary" href="'+reportHref(r,'?tab=practice&q='+m.id)+'">Retry Q'+m.id+' →</a></div>'+
+        '<div class="muted" style="font-size:12px;margin:4px 0">'+esc(m.subject)+' · '+esc(m.chapter)+'</div>'+
+        '<p style="margin:6px 0"><b>'+esc(m.prompt)+'</b></p>'+
+        '<p style="font-size:13px;margin:4px 0">'+esc(m.note)+'</p>'+
+        (m.answer?'<details><summary style="cursor:pointer;color:var(--blue);font-size:13px;font-weight:600">Model answer</summary><div class="answer-box">'+esc(m.answer)+'</div></details>':'')+'</article>';
+    }).join('')||'<div class="empty">No matching questions found.</div>';
+  }catch(err){
+    st.innerHTML='<div class="status-box err">'+esc(err.message)+'</div>';
+  }finally{
+    btn.disabled=false;
+  }
+});
+
+// --- Web Research (Search Grounding) ---
+el('researchForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const query=el('researchQuery').value.trim();
+  if(!query)return;
+  const btn=el('researchBtn'),st=el('researchStatus'),out=el('researchOutput'),srcs=el('researchSources');
+  btn.disabled=true;out.hidden=true;srcs.innerHTML='';
+  st.innerHTML='<div class="status-box">Searching the web &amp; synthesizing cited findings…</div>';
+  try{
+    const res=await fetch('/api/web-research',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query})});
+    const body=await res.json();
+    if(!res.ok)throw new Error(body.error||'Web research failed.');
+    st.innerHTML='<div class="status-box ok">Research complete with <b>'+((body.sources||[]).length)+'</b> cited source(s).</div>';
+    out.textContent=body.report;
+    out.hidden=false;
+    srcs.innerHTML=(body.sources||[]).map(s=>'<a class="source-chip" href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer" title="'+esc(s.title)+'">↗ '+esc(s.title)+'</a>').join('');
+  }catch(err){
+    st.innerHTML='<div class="status-box err">'+esc(err.message)+'</div>';
+  }finally{
+    btn.disabled=false;
+  }
+});
+
 applyLang(lang);
 renderAll();
 renderLogs();
+renderChat();
 loadLiveReports();
 </script>
 </body>
