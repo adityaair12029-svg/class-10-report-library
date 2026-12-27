@@ -1,0 +1,118 @@
+{
+  "title": "Class 10 Science | Sample Paper 02",
+  "score": "71/80",
+  "pageSize": [1061, 1500],
+  "pages": [
+    {
+      "ticks": [[1015, 226], [1015, 300], [1015, 380], [1015, 550], [1015, 625], [1015, 700], [1015, 790], [640, 232], [640, 390], [640, 550], [640, 625], [1015, 1015], [1015, 1290], [970, 300], [970, 390], [970, 475]],
+      "labels": [[870, 970, "2/2"], [870, 1248, "3/3"]],
+      "circles": [[185, 445, 250, 500], [175, 860, 245, 915], [570, 440, 635, 495]],
+      "crosses": [[210, 472], [210, 888], [600, 468]],
+      "underlines": [],
+      "grace": [[920, 300], [920, 718], [920, 800]],
+      "blanks": [],
+      "notes": [
+        {"q":"Q1-9","score":"7/9","note":"Q4: pancreas is the insulin gland (D). Q9: choose B; both statements are true, but the reason does not explain the faster breathing rate."},
+        {"q":"Q17-24","score":"7/8","note":"Q18, Q23 and Q24 received full grace credit. Q20: brass is copper and zinc; copper and tin is bronze."},
+        {"q":"Q25","score":"2/2","note":"MgO, the balanced equation and combination reaction are correct."},
+        {"q":"Q27(b)","score":"3/3","note":"Balanced equation, double displacement and yellow lead iodide precipitate are correct."}
+      ]
+    },
+    {
+      "ticks": [[990, 145], [1010, 440], [1010, 760]],
+      "labels": [[780, 1140, "G 5/5"]],
+      "circles": [[110, 300, 1020, 635]],
+      "crosses": [],
+      "underlines": [[195, 386, 895, 396]],
+      "grace": [[940, 1190]],
+      "blanks": [],
+      "notes": [
+        {"q":"Q26","score":"2/3","note":"Brine and the gases and their uses are identified. Add the chlor-alkali process and say chlorine is released at the anode, hydrogen at the cathode."},
+        {"q":"Q28","score":"4/4","note":"Ionic bonding, CaO and the melting-point explanation are accepted."},
+        {"q":"Q29","score":"5/5 grace","note":"Carbon chapter exemption applied to this unattempted question; the printed question maximum is 5."}
+      ]
+    },
+    {
+      "ticks": [[990, 210], [990, 450], [990, 670], [1000, 1165]],
+      "labels": [],
+      "circles": [[195, 975, 905, 1080]],
+      "crosses": [],
+      "underlines": [],
+      "grace": [],
+      "blanks": [],
+      "notes": [
+        {"q":"Q10","score":"2/2","note":"Guard cells take up water and become turgid; water vapour leaves by transpiration."},
+        {"q":"Q11","score":"2/2","note":"The 10% energy-transfer law and the short food-chain explanation are correct."},
+        {"q":"Q12","score":"1/2","note":"The aquarium is correctly identified as artificial. Define an ecosystem as organisms interacting with one another and their physical environment."}
+      ]
+    },
+    {
+      "ticks": [[990, 210], [990, 465], [990, 740], [990, 1165]],
+      "labels": [],
+      "circles": [],
+      "crosses": [],
+      "underlines": [],
+      "grace": [],
+      "blanks": [],
+      "notes": [
+        {"q":"Q13","score":"3/3","note":"Balanced photosynthesis equation, raw materials and chlorophyll's role are accepted. The source of oxygen is correctly linked to water."},
+        {"q":"Q14(a-b)","score":"2/2","note":"The left ventricle explanation and the function of valves are correct. The blood route is continued on page 5."}
+      ]
+    },
+    {
+      "ticks": [[995, 170], [995, 1110], [995, 1300]],
+      "labels": [],
+      "circles": [[790, 560, 925, 635], [250, 380, 945, 815]],
+      "crosses": [[855, 598]],
+      "underlines": [],
+      "grace": [[965, 900]],
+      "blanks": [],
+      "notes": [
+        {"q":"Q14(c)","score":"0.5/1","note":"Chamber labels are right. Add the route: body → right atrium → right ventricle → pulmonary artery → lungs."},
+        {"q":"Q15","score":"2/4","note":"Non-rolling is recessive. Mother is tt; father should be Tt. The expected cross is 1:1 rolling to non-rolling; four rollers can occur by chance."},
+        {"q":"Q16 Biology","score":"5/5 grace","note":"Full marks granted as requested. The answer is unattempted."},
+        {"q":"Q34","score":"2/2","note":"Myopia and the concave-lens correction diagram are accepted."}
+      ]
+    },
+    {
+      "ticks": [[990, 270], [990, 545], [990, 930], [990, 1110], [990, 1300]],
+      "labels": [[830, 695, "6 Ω"], [830, 755, "1 A"], [840, 1200, "+4 D"]],
+      "circles": [],
+      "crosses": [],
+      "underlines": [],
+      "grace": [],
+      "blanks": [],
+      "notes": [
+        {"q":"Q35","score":"3/3","note":"Circuit arrangement, 6 Ω equivalent resistance and 1 A current are correct."},
+        {"q":"Q37","score":"3/3","note":"25 cm is the focal length, the power is +4 D, and the convex lens has positive power."}
+      ]
+    },
+    {
+      "ticks": [[990, 650], [990, 890], [990, 1050], [990, 1290], [990, 1390]],
+      "labels": [[720, 635, "Use I²Rt"]],
+      "circles": [[520, 500, 790, 550]],
+      "crosses": [],
+      "underlines": [],
+      "grace": [],
+      "blanks": [],
+      "notes": [
+        {"q":"Q39(a)","score":"4.5/5","note":"Power and energy answers are correct. The heat formula is right, but the substitution includes an extra factor of 5; final value 120,000 J is correct."},
+        {"q":"Q38","score":"4/4","note":"Refraction, Snell's law and equal incidence/emergence angles for a parallel-sided slab are correct."}
+      ]
+    },
+    {
+      "ticks": [[990, 375], [990, 1115]],
+      "labels": [],
+      "circles": [[150, 1285, 890, 1390]],
+      "crosses": [[300, 1350]],
+      "underlines": [],
+      "grace": [],
+      "blanks": [],
+      "notes": [
+        {"q":"Q33","score":"2/2","note":"The image is virtual, erect and enlarged behind the concave mirror when the object is between P and F."},
+        {"q":"Q36","score":"2/3","note":"The diagram and Fleming's left-hand rule show the main idea. Reversing current reverses the force direction."},
+        {"q":"Spelling","score":"No separate deduction","note":"A few spelling or wording fixes are suggested in the feedback; they were not deducted where the science meaning was clear."}
+      ]
+    }
+  ]
+}
