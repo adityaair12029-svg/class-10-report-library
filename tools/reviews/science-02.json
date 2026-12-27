@@ -1,18 +1,18 @@
 {
   "title": "Class 10 Science | Sample Paper 02",
-  "score": "71/80",
+  "score": "72/80",
   "pageSize": [1061, 1500],
   "pages": [
     {
-      "ticks": [[1015, 226], [1015, 300], [1015, 380], [1015, 550], [1015, 625], [1015, 700], [1015, 790], [640, 232], [640, 390], [640, 550], [640, 625], [1015, 1015], [1015, 1290], [970, 300], [970, 390], [970, 475]],
+      "ticks": [[1015, 226], [1015, 300], [1015, 380], [1015, 472], [1015, 550], [1015, 625], [1015, 700], [1015, 790], [640, 232], [640, 390], [640, 550], [640, 625], [1015, 1015], [1015, 1290], [970, 300], [970, 390], [970, 475]],
       "labels": [[870, 970, "2/2"], [870, 1248, "3/3"]],
-      "circles": [[185, 445, 250, 500], [175, 860, 245, 915], [570, 440, 635, 495]],
-      "crosses": [[210, 472], [210, 888], [600, 468]],
+      "circles": [[175, 860, 245, 915], [570, 440, 635, 495]],
+      "crosses": [[210, 888], [600, 468]],
       "underlines": [],
       "grace": [[920, 300], [920, 718], [920, 800]],
       "blanks": [],
       "notes": [
-        {"q":"Q1-9","score":"7/9","note":"Q4: pancreas is the insulin gland (D). Q9: choose B; both statements are true, but the reason does not explain the faster breathing rate."},
+        {"q":"Q1-9","score":"8/9","note":"Q4 accepted as option D after the student's clarification. Q9: choose B; both statements are true, but the reason does not explain the faster breathing rate."},
         {"q":"Q17-24","score":"7/8","note":"Q18, Q23 and Q24 received full grace credit. Q20: brass is copper and zinc; copper and tin is bronze."},
         {"q":"Q25","score":"2/2","note":"MgO, the balanced equation and combination reaction are correct."},
         {"q":"Q27(b)","score":"3/3","note":"Balanced equation, double displacement and yellow lead iodide precipitate are correct."}
