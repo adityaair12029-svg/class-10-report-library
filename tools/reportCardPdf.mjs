@@ -82,157 +82,296 @@ async function svgPageToPdfPage(pdfDoc, svg) {
 }
 
 /**
- * Generates a crisp, board-style printable Report Card PDF for a single paper.
+ * Generates a complete, multi-page board-style Report Card PDF for a single paper,
+ * covering: Subject Summary, All Chapters, Quiz & Mistake Summary, Complete
+ * Question-by-Question Analysis (with student attempts, notes & model answers),
+ * and Handwritten Review page-by-page remarks.
  */
 export async function buildReportCardPdf(report) {
   const pdfDoc = await PDFDocument.create();
-  pdfDoc.setTitle(`${report.title} - Report Card`);
+  pdfDoc.setTitle(`${report.title} - Full Report Card`);
   pdfDoc.setAuthor('Class 10 Report Library');
 
   const overall = pct(report.score, report.maximum);
   const g = gradeFor(overall);
   const qs = Array.isArray(report.questions) ? report.questions : [];
-  const sections = Array.isArray(report.sections) ? report.sections : [];
+  const sections = Array.isArray(report.sections) && report.sections.length
+    ? report.sections
+    : [{ name: report.subject || 'Overall', score: report.score, maximum: report.maximum }];
   const mistakes = qs.filter(q => !q.waiver && q.score < q.max);
+  const wrongZero = qs.filter(q => !q.waiver && Number(q.score) === 0).length;
+  const partialCount = qs.filter(q => !q.waiver && Number(q.score) > 0 && Number(q.score) < Number(q.max)).length;
   const fullMarks = qs.filter(q => !q.waiver && q.score >= q.max).length;
   const graced = qs.filter(q => q.waiver).length;
 
-  // Aggregate chapters for this paper
+  // Error tag breakdown (Quiz & Mistake analysis)
+  const tagMap = new Map();
+  for (const m of mistakes) {
+    const t = String(m.tag || 'Other');
+    tagMap.set(t, (tagMap.get(t) || 0) + 1);
+  }
+  const tagRows = [...tagMap.entries()].sort((a, b) => b[1] - a[1]);
+
+  // Aggregate ALL chapters for this paper
   const chMap = new Map();
   for (const q of qs) {
     const k = String(q.chapter || 'General');
-    const c = chMap.get(k) || { name: k, score: 0, max: 0, count: 0 };
+    const c = chMap.get(k) || { name: k, subject: String(q.subject || report.subject || ''), score: 0, max: 0, count: 0, mistakes: 0 };
     c.score += Number(q.score) || 0;
     c.max += Number(q.max) || 0;
     c.count++;
+    if (!q.waiver && q.score < q.max) c.mistakes++;
     chMap.set(k, c);
   }
   const chapters = [...chMap.values()]
     .map(c => ({ ...c, pct: pct(c.score, c.max) }))
     .sort((a, b) => a.pct - b.pct);
 
-  // Build ring arc path (circumference for r=58 -> 364.42)
+  const pageSvgs = [];
+  const makeHeader = (titleText, subText = '') => (
+    `<rect width="${W}" height="${H}" fill="#ffffff"/>` +
+    `<rect x="0" y="0" width="${W}" height="104" fill="${NAVY}"/>` +
+    `<text x="64" y="54" font-family="${FONT_STACK}" font-size="27" font-weight="800" fill="#ffffff">${escXml(titleText)}</text>` +
+    (subText ? `<text x="64" y="84" font-family="${FONT_STACK}" font-size="16" fill="#cfe6f7">${escXml(subText)}</text>` : '')
+  );
+
+  // ---------------- PAGE 1: COVER + SUBJECT SUMMARY + QUIZ/MISTAKE SUMMARY ----------------
   const r = 58;
   const circ = 2 * Math.PI * r;
   const dash = (circ * Math.min(100, Math.max(0, overall))) / 100;
-
   let y = 70;
-  const parts = [];
+  const p1 = [];
+  p1.push(`<rect width="${W}" height="${H}" fill="#ffffff"/>`);
+  p1.push(`<rect x="0" y="0" width="${W}" height="196" fill="${NAVY}"/>`);
+  p1.push(`<text x="64" y="64" font-family="${FONT_STACK}" font-size="18" font-weight="700" fill="#9fd6f5" letter-spacing="2">FULL CLASS 10 REPORT CARD</text>`);
+  p1.push(`<text x="64" y="118" font-family="${FONT_STACK}" font-size="36" font-weight="800" fill="#ffffff">${escXml(String(report.title || '').slice(0, 44))}</text>`);
+  p1.push(`<text x="64" y="158" font-family="${FONT_STACK}" font-size="19" fill="#d3e6f6">${escXml(report.subject)}  ·  ${escXml(report.scope || 'Full syllabus')}  ·  Paper #${escXml(report.number)}  ·  ${escXml(report.reviewDate || '')}</text>`);
 
-  // Header band
-  parts.push(`<rect width="${W}" height="${H}" fill="#ffffff"/>`);
-  parts.push(`<rect x="0" y="0" width="${W}" height="196" fill="${NAVY}"/>`);
-  parts.push(`<text x="64" y="68" font-family="${FONT_STACK}" font-size="18" font-weight="700" fill="#9fd6f5" letter-spacing="2">CLASS 10 BOARD-STYLE REPORT CARD</text>`);
-  parts.push(`<text x="64" y="122" font-family="${FONT_STACK}" font-size="38" font-weight="800" fill="#ffffff">${escXml(String(report.title || '').slice(0, 44))}</text>`);
-  parts.push(`<text x="64" y="160" font-family="${FONT_STACK}" font-size="20" fill="#d3e6f6">${escXml(report.subject)}  ·  ${escXml(report.scope || 'Full syllabus')}  ·  Paper #${escXml(report.number)}  ·  Reviewed ${escXml(report.reviewDate || '')}</text>`);
+  p1.push(`<circle cx="1090" cy="98" r="${r}" fill="none" stroke="#ffffff33" stroke-width="12"/>`);
+  p1.push(`<circle cx="1090" cy="98" r="${r}" fill="none" stroke="#38bdf8" stroke-width="12" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 1090 98)"/>`);
+  p1.push(`<text x="1090" y="102" text-anchor="middle" font-family="${FONT_STACK}" font-size="28" font-weight="800" fill="#ffffff">${overall.toFixed(1)}%</text>`);
+  p1.push(`<text x="1090" y="126" text-anchor="middle" font-family="${FONT_STACK}" font-size="14" fill="#cfe6f7">${fmt(report.score)} / ${fmt(report.maximum)}</text>`);
 
-  // Overall ring on header right
-  parts.push(`<circle cx="1090" cy="98" r="${r}" fill="none" stroke="#ffffff33" stroke-width="12"/>`);
-  parts.push(`<circle cx="1090" cy="98" r="${r}" fill="none" stroke="#38bdf8" stroke-width="12" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 1090 98)"/>`);
-  parts.push(`<text x="1090" y="102" text-anchor="middle" font-family="${FONT_STACK}" font-size="28" font-weight="800" fill="#ffffff">${overall.toFixed(1)}%</text>`);
-  parts.push(`<text x="1090" y="126" text-anchor="middle" font-family="${FONT_STACK}" font-size="14" fill="#cfe6f7">${fmt(report.score)} / ${fmt(report.maximum)}</text>`);
-
-  y = 236;
-  // KPI strip
+  y = 234;
   const kpis = [
     ['Marks Scored', `${fmt(report.score)} / ${fmt(report.maximum)}`, `${overall.toFixed(1)}% overall`],
     ['Board Grade', g.grade, g.remark.slice(0, 26)],
     ['Full Marks Qs', String(fullMarks), `of ${qs.length} questions`],
-    ['To Revise / Grace', `${mistakes.length} / ${graced}`, 'wrong or partial / waived'],
+    ['Mistakes / Grace', `${mistakes.length} / ${graced}`, `${wrongZero} wrong · ${partialCount} partial`],
   ];
   const cardW = 264;
   kpis.forEach(([lbl, val, sub], i) => {
     const x = 64 + i * (cardW + 18);
-    parts.push(`<rect x="${x}" y="${y}" width="${cardW}" height="118" rx="14" fill="${i === 1 ? g.bg : SOFT}" stroke="${LINE}" stroke-width="1.5"/>`);
-    parts.push(`<text x="${x + 20}" y="${y + 34}" font-family="${FONT_STACK}" font-size="16" font-weight="700" fill="${MUTED}">${escXml(lbl)}</text>`);
-    parts.push(`<text x="${x + 20}" y="${y + 76}" font-family="${FONT_STACK}" font-size="34" font-weight="800" fill="${i === 1 ? g.color : NAVY}">${escXml(val)}</text>`);
-    parts.push(`<text x="${x + 20}" y="${y + 101}" font-family="${FONT_STACK}" font-size="15" fill="${MUTED}">${escXml(sub)}</text>`);
+    p1.push(`<rect x="${x}" y="${y}" width="${cardW}" height="118" rx="14" fill="${i === 1 ? g.bg : SOFT}" stroke="${LINE}" stroke-width="1.5"/>`);
+    p1.push(`<text x="${x + 20}" y="${y + 34}" font-family="${FONT_STACK}" font-size="16" font-weight="700" fill="${MUTED}">${escXml(lbl)}</text>`);
+    p1.push(`<text x="${x + 20}" y="${y + 76}" font-family="${FONT_STACK}" font-size="33" font-weight="800" fill="${i === 1 ? g.color : NAVY}">${escXml(val)}</text>`);
+    p1.push(`<text x="${x + 20}" y="${y + 101}" font-family="${FONT_STACK}" font-size="15" fill="${MUTED}">${escXml(sub)}</text>`);
   });
 
-  y += 156;
-  // Section breakdown
-  parts.push(`<text x="64" y="${y}" font-family="${FONT_STACK}" font-size="25" font-weight="800" fill="${NAVY}">Section Breakdown</text>`);
-  y += 22;
+  // Subject / Section Summary
+  y += 162;
+  p1.push(`<text x="64" y="${y}" font-family="${FONT_STACK}" font-size="25" font-weight="800" fill="${NAVY}">Subject &amp; Section Summary</text>`);
+  y += 20;
   const barColors = [BLUE, TEAL, '#7651c8', '#d97706', '#dc2626'];
-  sections.slice(0, 6).forEach((s, i) => {
+  sections.slice(0, 7).forEach((s, i) => {
     const sp = pct(s.score, s.maximum);
-    y += 38;
-    parts.push(`<text x="64" y="${y}" font-family="${FONT_STACK}" font-size="20" font-weight="700" fill="${INK}">${escXml(s.name)}</text>`);
-    parts.push(`<text x="1176" y="${y}" text-anchor="end" font-family="${FONT_STACK}" font-size="19" font-weight="700" fill="${INK}">${fmt(s.score)} / ${fmt(s.maximum)}  (${sp.toFixed(0)}%)</text>`);
+    y += 42;
+    p1.push(`<text x="64" y="${y}" font-family="${FONT_STACK}" font-size="20" font-weight="700" fill="${INK}">${escXml(s.name)}</text>`);
+    p1.push(`<text x="1176" y="${y}" text-anchor="end" font-family="${FONT_STACK}" font-size="19" font-weight="700" fill="${INK}">${fmt(s.score)} / ${fmt(s.maximum)}  (${sp.toFixed(1)}%)</text>`);
     y += 12;
-    parts.push(`<rect x="64" y="${y}" width="1112" height="14" rx="7" fill="#e6edf4"/>`);
-    parts.push(`<rect x="64" y="${y}" width="${Math.max(4, (1112 * sp) / 100).toFixed(1)}" height="14" rx="7" fill="${barColors[i % barColors.length]}"/>`);
+    p1.push(`<rect x="64" y="${y}" width="1112" height="14" rx="7" fill="#e6edf4"/>`);
+    p1.push(`<rect x="64" y="${y}" width="${Math.max(4, (1112 * sp) / 100).toFixed(1)}" height="14" rx="7" fill="${barColors[i % barColors.length]}"/>`);
     y += 10;
   });
 
+  // Teacher's Overall Remark
   y += 42;
-  // Teacher summary
-  parts.push(`<rect x="64" y="${y}" width="1112" height="156" rx="14" fill="#fffaf2" stroke="#f0d9ad" stroke-width="1.5"/>`);
-  parts.push(`<text x="88" y="${y + 38}" font-family="${FONT_STACK}" font-size="21" font-weight="800" fill="#92400e">Teacher's Overall Remark</text>`);
-  const noteLines = wrapText(report.reviewNote || 'Good effort. Revise marked mistakes and practice weak chapters before your next mock.', 82).slice(0, 3);
+  const noteLines = wrapText(report.reviewNote || 'Good effort. Revise marked mistakes and practice weak chapters before your next mock.', 86).slice(0, 4);
+  const remarkH = Math.max(132, 68 + noteLines.length * 28);
+  p1.push(`<rect x="64" y="${y}" width="1112" height="${remarkH}" rx="14" fill="#fffaf2" stroke="#f0d9ad" stroke-width="1.5"/>`);
+  p1.push(`<text x="88" y="${y + 38}" font-family="${FONT_STACK}" font-size="21" font-weight="800" fill="#92400e">Teacher's Overall Remark</text>`);
   noteLines.forEach((ln, idx) => {
-    parts.push(`<text x="88" y="${y + 76 + idx * 28}" font-family="${FONT_STACK}" font-size="19" fill="${INK}">${escXml(ln)}</text>`);
+    p1.push(`<text x="88" y="${y + 74 + idx * 28}" font-family="${FONT_STACK}" font-size="18" fill="${INK}">${escXml(ln)}</text>`);
   });
 
-  y += 196;
-  // Priority chapters
-  parts.push(`<text x="64" y="${y}" font-family="${FONT_STACK}" font-size="25" font-weight="800" fill="${NAVY}">Chapter Performance (Weakest First)</text>`);
-  y += 24;
-  parts.push(`<rect x="64" y="${y}" width="1112" height="44" rx="8" fill="${SOFT}"/>`);
-  parts.push(`<text x="84" y="${y + 29}" font-family="${FONT_STACK}" font-size="17" font-weight="700" fill="${MUTED}">CHAPTER</text>`);
-  parts.push(`<text x="820" y="${y + 29}" font-family="${FONT_STACK}" font-size="17" font-weight="700" fill="${MUTED}">SCORE</text>`);
-  parts.push(`<text x="1010" y="${y + 29}" font-family="${FONT_STACK}" font-size="17" font-weight="700" fill="${MUTED}">STATUS</text>`);
-  y += 44;
-
-  const shownChapters = chapters.slice(0, 9);
-  for (const ch of shownChapters) {
-    const col = ch.pct >= 85 ? OK_FG : ch.pct >= 60 ? WARN_FG : ERR_FG;
-    const bg = ch.pct >= 85 ? OK_BG : ch.pct >= 60 ? WARN_BG : ERR_BG;
-    const st = ch.pct >= 85 ? 'Strong' : ch.pct >= 60 ? 'Improving' : 'Needs focus';
+  // Quiz & Mistake Summary box
+  y += remarkH + 38;
+  p1.push(`<text x="64" y="${y}" font-family="${FONT_STACK}" font-size="25" font-weight="800" fill="${NAVY}">Quiz &amp; Mistake Breakdown</text>`);
+  y += 22;
+  const qStats = [
+    ['Correct / Full Marks', fullMarks, OK_FG, OK_BG],
+    ['Partial Credit', partialCount, WARN_FG, WARN_BG],
+    ['Zero / Wrong', wrongZero, ERR_FG, ERR_BG],
+    ['Exempt / Grace', graced, BLUE, SOFT],
+  ];
+  qStats.forEach(([lbl, val, fg, bg], i) => {
+    const x = 64 + i * 282;
+    p1.push(`<rect x="${x}" y="${y}" width="264" height="92" rx="12" fill="${bg}" stroke="${LINE}" stroke-width="1"/>`);
+    p1.push(`<text x="${x + 20}" y="${y + 34}" font-family="${FONT_STACK}" font-size="15" font-weight="700" fill="${fg}">${escXml(lbl)}</text>`);
+    p1.push(`<text x="${x + 20}" y="${y + 74}" font-family="${FONT_STACK}" font-size="34" font-weight="800" fill="${fg}">${val} Qs</text>`);
+  });
+  y += 116;
+  if (tagRows.length) {
+    p1.push(`<text x="64" y="${y + 18}" font-family="${FONT_STACK}" font-size="18" font-weight="700" fill="${MUTED}">Mistake Categories:</text>`);
+    let tx = 64;
+    let ty = y + 36;
+    tagRows.slice(0, 8).forEach(([tag, cnt]) => {
+      const label = `${tag}: ${cnt}`;
+      const bw = Math.max(130, label.length * 11 + 30);
+      if (tx + bw > 1176) { tx = 64; ty += 42; }
+      p1.push(`<rect x="${tx}" y="${ty}" width="${bw}" height="34" rx="17" fill="${SOFT}" stroke="#b9ddec" stroke-width="1.2"/>`);
+      p1.push(`<text x="${tx + bw / 2}" y="${ty + 22}" text-anchor="middle" font-family="${FONT_STACK}" font-size="15" font-weight="700" fill="${NAVY}">${escXml(label)}</text>`);
+      tx += bw + 12;
+    });
+    y = ty + 62;
+  } else {
+    p1.push(`<text x="64" y="${y + 24}" font-family="${FONT_STACK}" font-size="17" fill="${OK_FG}">Zero unwaived mistakes recorded in this paper.</text>`);
     y += 48;
-    parts.push(`<line x1="64" y1="${y + 12}" x2="1176" y2="${y + 12}" stroke="${LINE}" stroke-width="1"/>`);
-    parts.push(`<text x="84" y="${y - 4}" font-family="${FONT_STACK}" font-size="19" font-weight="600" fill="${INK}">${escXml(String(ch.name).slice(0, 52))}</text>`);
-    parts.push(`<text x="820" y="${y - 4}" font-family="${FONT_STACK}" font-size="19" font-weight="700" fill="${INK}">${fmt(ch.score)}/${fmt(ch.max)} (${ch.pct.toFixed(0)}%)</text>`);
-    parts.push(`<rect x="1008" y="${y - 26}" width="140" height="30" rx="15" fill="${bg}"/>`);
-    parts.push(`<text x="1078" y="${y - 5}" text-anchor="middle" font-family="${FONT_STACK}" font-size="15" font-weight="700" fill="${col}">${st}</text>`);
   }
 
-  // Footer page 1
-  parts.push(`<line x1="64" y1="${H - 76}" x2="1176" y2="${H - 76}" stroke="${LINE}" stroke-width="1.5"/>`);
-  parts.push(`<text x="64" y="${H - 42}" font-family="${FONT_STACK}" font-size="16" fill="${MUTED}">Class 10 Report Library · AI-assisted board-style report card · Page 1</text>`);
+  // Documents Index on Page 1 if room
+  const docs = Array.isArray(report.documents) ? report.documents : [];
+  if (docs.length && y < H - 180) {
+    p1.push(`<rect x="64" y="${y}" width="1112" height="${Math.min(150, 56 + docs.length * 26)}" rx="12" fill="${SOFT}" stroke="${LINE}" stroke-width="1"/>`);
+    p1.push(`<text x="86" y="${y + 34}" font-family="${FONT_STACK}" font-size="18" font-weight="800" fill="${NAVY}">Included Report Sections &amp; Attached PDFs</text>`);
+    const itemsText = docs.map(d => d.name).join('  ·  ');
+    wrapText(`Attachments: ${itemsText}  |  Sections in this PDF: Subject Summary, All Chapters, Quiz & Mistakes, Question Analysis, Handwritten Review.`, 92).slice(0, 3).forEach((ln, i) => {
+      p1.push(`<text x="86" y="${y + 64 + i * 24}" font-family="${FONT_STACK}" font-size="15" fill="${MUTED}">${escXml(ln)}</text>`);
+    });
+  }
+  pageSvgs.push(p1);
 
-  await svgPageToPdfPage(pdfDoc, `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${parts.join('')}</svg>`);
-
-  // Page 2+: Question-by-question marks & mistakes
-  const chunkSize = 14;
-  for (let start = 0; start < qs.length; start += chunkSize) {
-    const slice = qs.slice(start, start + chunkSize);
-    const pageNum = 2 + Math.floor(start / chunkSize);
-    const p2 = [];
-    p2.push(`<rect width="${W}" height="${H}" fill="#ffffff"/>`);
-    p2.push(`<rect x="0" y="0" width="${W}" height="96" fill="${NAVY}"/>`);
-    p2.push(`<text x="64" y="60" font-family="${FONT_STACK}" font-size="26" font-weight="800" fill="#ffffff">Question-by-Question Marks  (${escXml(report.title)})</text>`);
-    let qy = 132;
-    p2.push(`<rect x="64" y="${qy}" width="1112" height="44" rx="8" fill="${SOFT}"/>`);
-    p2.push(`<text x="80" y="${qy + 29}" font-family="${FONT_STACK}" font-size="16" font-weight="700" fill="${MUTED}">Q#</text>`);
-    p2.push(`<text x="160" y="${qy + 29}" font-family="${FONT_STACK}" font-size="16" font-weight="700" fill="${MUTED}">CHAPTER &amp; FEEDBACK</text>`);
-    p2.push(`<text x="1060" y="${qy + 29}" font-family="${FONT_STACK}" font-size="16" font-weight="700" fill="${MUTED}">MARKS</text>`);
-    qy += 52;
-    for (const q of slice) {
-      const stCol = q.waiver ? BLUE : q.score >= q.max ? OK_FG : q.score > 0 ? WARN_FG : ERR_FG;
-      const stLabel = q.waiver ? 'Grace' : q.score >= q.max ? 'Full' : q.tag || 'Partial';
-      const noteSnippet = wrapText(q.note || q.prompt || '', 72).slice(0, 2);
-      p2.push(`<line x1="64" y1="${qy + 86}" x2="1176" y2="${qy + 86}" stroke="${LINE}" stroke-width="1"/>`);
-      p2.push(`<text x="80" y="${qy + 32}" font-family="${FONT_STACK}" font-size="20" font-weight="800" fill="${NAVY}">Q${escXml(q.id)}</text>`);
-      p2.push(`<text x="160" y="${qy + 26}" font-family="${FONT_STACK}" font-size="17" font-weight="700" fill="${INK}">${escXml(String(q.chapter || 'General').slice(0, 42))} · ${escXml(q.subject || '')}</text>`);
-      noteLinesDraw(p2, noteSnippet, 160, qy + 52, 16, MUTED, 23);
-      p2.push(`<text x="1156" y="${qy + 34}" text-anchor="end" font-family="${FONT_STACK}" font-size="22" font-weight="800" fill="${stCol}">${fmt(q.score)}/${fmt(q.max)}</text>`);
-      p2.push(`<text x="1156" y="${qy + 58}" text-anchor="end" font-family="${FONT_STACK}" font-size="14" font-weight="700" fill="${stCol}">${escXml(stLabel)}</text>`);
-      qy += 102;
+  // ---------------- PAGE 2+: COMPLETE CHAPTER PERFORMANCE ----------------
+  const chPerPage = 17;
+  for (let start = 0; start < Math.max(1, chapters.length); start += chPerPage) {
+    const slice = chapters.slice(start, start + chPerPage);
+    const cp = [];
+    cp.push(makeHeader(`Chapter Performance Summary (${chapters.length} Chapters)`, `${report.title} · Weakest chapters listed first`));
+    let cy = 136;
+    cp.push(`<rect x="64" y="${cy}" width="1112" height="44" rx="8" fill="${SOFT}"/>`);
+    cp.push(`<text x="82" y="${cy + 29}" font-family="${FONT_STACK}" font-size="16" font-weight="700" fill="${MUTED}">CHAPTER &amp; SUBJECT</text>`);
+    cp.push(`<text x="640" y="${cy + 29}" font-family="${FONT_STACK}" font-size="16" font-weight="700" fill="${MUTED}">QS / MISS</text>`);
+    cp.push(`<text x="820" y="${cy + 29}" font-family="${FONT_STACK}" font-size="16" font-weight="700" fill="${MUTED}">SCORE</text>`);
+    cp.push(`<text x="1020" y="${cy + 29}" font-family="${FONT_STACK}" font-size="16" font-weight="700" fill="${MUTED}">STATUS</text>`);
+    cy += 52;
+    if (!slice.length) {
+      cp.push(`<text x="82" y="${cy + 36}" font-family="${FONT_STACK}" font-size="18" fill="${MUTED}">No chapter-level breakdown available for this paper.</text>`);
+    } else {
+      for (const ch of slice) {
+        const col = ch.pct >= 85 ? OK_FG : ch.pct >= 60 ? WARN_FG : ERR_FG;
+        const bg = ch.pct >= 85 ? OK_BG : ch.pct >= 60 ? WARN_BG : ERR_BG;
+        const st = ch.pct >= 85 ? 'Strong' : ch.pct >= 60 ? 'Improving' : 'Needs focus';
+        cp.push(`<line x1="64" y1="${cy + 74}" x2="1176" y2="${cy + 74}" stroke="${LINE}" stroke-width="1"/>`);
+        cp.push(`<text x="82" y="${cy + 30}" font-family="${FONT_STACK}" font-size="18" font-weight="700" fill="${INK}">${escXml(String(ch.name).slice(0, 44))}</text>`);
+        cp.push(`<text x="82" y="${cy + 54}" font-family="${FONT_STACK}" font-size="14" fill="${MUTED}">${escXml(ch.subject)}</text>`);
+        cp.push(`<text x="640" y="${cy + 38}" font-family="${FONT_STACK}" font-size="16" fill="${MUTED}">${ch.count} Qs · ${ch.mistakes} miss</text>`);
+        cp.push(`<text x="820" y="${cy + 30}" font-family="${FONT_STACK}" font-size="18" font-weight="700" fill="${INK}">${fmt(ch.score)}/${fmt(ch.max)} (${ch.pct.toFixed(0)}%)</text>`);
+        cp.push(`<rect x="820" y="${cy + 42}" width="160" height="8" rx="4" fill="#e6edf4"/>`);
+        cp.push(`<rect x="820" y="${cy + 42}" width="${Math.max(4, (160 * ch.pct) / 100).toFixed(1)}" height="8" rx="4" fill="${col}"/>`);
+        cp.push(`<rect x="1016" y="${cy + 16}" width="144" height="32" rx="16" fill="${bg}"/>`);
+        cp.push(`<text x="1088" y="${cy + 38}" text-anchor="middle" font-family="${FONT_STACK}" font-size="15" font-weight="700" fill="${col}">${st}</text>`);
+        cy += 84;
+      }
     }
-    p2.push(`<line x1="64" y1="${H - 76}" x2="1176" y2="${H - 76}" stroke="${LINE}" stroke-width="1.5"/>`);
-    p2.push(`<text x="64" y="${H - 42}" font-family="${FONT_STACK}" font-size="16" fill="${MUTED}">Class 10 Report Library · Paper #${escXml(report.number)} · Page ${pageNum}</text>`);
-    await svgPageToPdfPage(pdfDoc, `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${p2.join('')}</svg>`);
+    pageSvgs.push(cp);
+  }
+
+  // ---------------- QUESTION-BY-QUESTION DETAILED ANALYSIS ----------------
+  let qp = [];
+  let qy = 132;
+  const startQPage = (idxLabel) => {
+    qp = [makeHeader(`Question-by-Question Analysis`, `${report.title} · ${idxLabel}`)];
+    qy = 130;
+  };
+  const flushQPage = () => { if (qp.length) pageSvgs.push(qp); qp = []; };
+
+  if (qs.length) {
+    startQPage(`${qs.length} questions with student attempts, feedback & model answers`);
+    for (const q of qs) {
+      const promptLines = wrapText(q.prompt || '', 96).slice(0, 3);
+      const givenLines = wrapText(`Student: ${q.given || 'Not answered'}`, 98).slice(0, 2);
+      const noteLines = wrapText(`Teacher: ${q.note || '—'}`, 98).slice(0, 2);
+      const ansLines = wrapText(`Model Answer: ${q.answer || '—'}`, 98).slice(0, 3);
+      const cardH = 54 + (promptLines.length + givenLines.length + noteLines.length + ansLines.length) * 21 + 20;
+
+      if (qy + cardH > H - 102) {
+        flushQPage();
+        startQPage(`Continued · ${report.subject}`);
+      }
+      const stCol = q.waiver ? BLUE : q.score >= q.max ? OK_FG : q.score > 0 ? WARN_FG : ERR_FG;
+      const stBg = q.waiver ? SOFT : q.score >= q.max ? OK_BG : q.score > 0 ? WARN_BG : ERR_BG;
+      const stLabel = q.waiver ? 'Grace' : q.score >= q.max ? 'Full Marks' : q.tag || (Number(q.score) === 0 ? 'Wrong' : 'Partial');
+
+      qp.push(`<rect x="64" y="${qy}" width="1112" height="${cardH}" rx="12" fill="#ffffff" stroke="${LINE}" stroke-width="1.4"/>`);
+      qp.push(`<rect x="64" y="${qy}" width="7" height="${cardH}" rx="3" fill="${stCol}"/>`);
+      qp.push(`<text x="88" y="${qy + 32}" font-family="${FONT_STACK}" font-size="19" font-weight="800" fill="${NAVY}">Q${escXml(q.id)} · ${escXml(String(q.chapter || 'General').slice(0, 42))}${q.subject ? ` (${escXml(q.subject)})` : ''}</text>`);
+      qp.push(`<rect x="920" y="${qy + 11}" width="136" height="28" rx="14" fill="${stBg}"/>`);
+      qp.push(`<text x="988" y="${qy + 30}" text-anchor="middle" font-family="${FONT_STACK}" font-size="13" font-weight="700" fill="${stCol}">${escXml(stLabel)}</text>`);
+      qp.push(`<text x="1156" y="${qy + 32}" text-anchor="end" font-family="${FONT_STACK}" font-size="20" font-weight="800" fill="${stCol}">${fmt(q.score)}/${fmt(q.max)}</text>`);
+      qp.push(`<line x1="88" y1="${qy + 46}" x2="1158" y2="${qy + 46}" stroke="#edf2f7" stroke-width="1"/>`);
+
+      let ty = qy + 68;
+      noteLinesDraw(qp, promptLines, 88, ty, 15.5, INK, 21); ty += promptLines.length * 21 + 4;
+      noteLinesDraw(qp, givenLines, 88, ty, 14.5, MUTED, 21); ty += givenLines.length * 21 + 2;
+      noteLinesDraw(qp, noteLines, 88, ty, 14.5, stCol, 21); ty += noteLines.length * 21 + 2;
+      noteLinesDraw(qp, ansLines, 88, ty, 14.5, TEAL, 21);
+
+      qy += cardH + 14;
+    }
+    flushQPage();
+  }
+
+  // ---------------- HANDWRITTEN ANSWER SHEET REVIEW ----------------
+  const annPages = Array.isArray(report.annotationReview?.pages) ? report.annotationReview.pages : [];
+  if (annPages.length) {
+    let hp = [];
+    let hy = 132;
+    const startHPage = () => {
+      hp = [makeHeader(`Handwritten Answer Sheet Review`, `${report.title} · Red-pen teacher copy remarks (${annPages.length} pages)`)];
+      hy = 130;
+    };
+    const flushHPage = () => { if (hp.length) pageSvgs.push(hp); hp = []; };
+    startHPage();
+    for (const pg of annPages) {
+      const items = Array.isArray(pg.items) ? pg.items : [];
+      const rowLines = items.map(it => ({
+        q: String(it.q || ''),
+        score: String(it.score || ''),
+        lines: wrapText(it.note || '', 84).slice(0, 3),
+      }));
+      const innerH = rowLines.reduce((acc, rl) => acc + Math.max(36, rl.lines.length * 21 + 16), 0);
+      const boxH = Math.max(92, 54 + innerH + 14);
+      if (hy + boxH > H - 102 && hy > 140) {
+        flushHPage();
+        startHPage();
+      }
+      hp.push(`<rect x="64" y="${hy}" width="1112" height="${boxH}" rx="12" fill="#fff8f8" stroke="#f2c4c4" stroke-width="1.4"/>`);
+      hp.push(`<rect x="64" y="${hy}" width="1112" height="42" rx="12" fill="#fee2e2"/>`);
+      hp.push(`<text x="86" y="${hy + 28}" font-family="${FONT_STACK}" font-size="18" font-weight="800" fill="${ERR_FG}">Answer Sheet Page ${escXml(pg.page || '')}</text>`);
+      hp.push(`<text x="1156" y="${hy + 28}" text-anchor="end" font-family="${FONT_STACK}" font-size="14" font-weight="700" fill="${ERR_FG}">${items.length} remark${items.length === 1 ? '' : 's'}</text>`);
+      let iy = hy + 68;
+      if (!rowLines.length) {
+        hp.push(`<text x="86" y="${iy}" font-family="${FONT_STACK}" font-size="15" fill="${MUTED}">Reviewed — no deductions noted on this page.</text>`);
+      } else {
+        for (const rl of rowLines) {
+          hp.push(`<text x="86" y="${iy}" font-family="${FONT_STACK}" font-size="15.5" font-weight="800" fill="${NAVY}">${escXml(rl.q)}${rl.score ? ` [${escXml(rl.score)}]` : ''}</text>`);
+          noteLinesDraw(hp, rl.lines, 240, iy, 15, INK, 21);
+          iy += Math.max(34, rl.lines.length * 21 + 14);
+        }
+      }
+      hy += boxH + 16;
+    }
+    flushHPage();
+  }
+
+  // Render all pages with exact "Page X of Y" footer
+  const totalPages = pageSvgs.length;
+  for (let i = 0; i < totalPages; i++) {
+    const arr = pageSvgs[i];
+    arr.push(`<line x1="64" y1="${H - 76}" x2="1176" y2="${H - 76}" stroke="${LINE}" stroke-width="1.5"/>`);
+    arr.push(`<text x="64" y="${H - 42}" font-family="${FONT_STACK}" font-size="16" fill="${MUTED}">Class 10 Report Library · Paper #${escXml(report.number)} · Complete Report Card</text>`);
+    arr.push(`<text x="1176" y="${H - 42}" text-anchor="end" font-family="${FONT_STACK}" font-size="16" font-weight="700" fill="${MUTED}">Page ${i + 1} of ${totalPages}</text>`);
+    await svgPageToPdfPage(pdfDoc, `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${arr.join('')}</svg>`);
   }
 
   return Buffer.from(await pdfDoc.save());
