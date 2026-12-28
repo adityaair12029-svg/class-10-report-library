@@ -1,9 +1,13 @@
 import express from 'express';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 import { GoogleGenAI } from '@google/genai';
+import { buildAnnotatedReviewPdf } from './tools/pdfAnnotator.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -21,7 +25,7 @@ fs.mkdirSync(userReportsDir, { recursive: true });
 fs.mkdirSync(uploadsDir, { recursive: true });
 
 const app = express();
-app.use(express.json({ limit: '45mb' }));
+app.use(express.json({ limit: '160mb' }));
 
 // Allowed upload MIME types
 const ALLOWED_MIME = new Set([
@@ -38,7 +42,8 @@ const EXT_FOR_MIME = {
 };
 
 const VALID_REPORT_NUM = /^\d{1,4}$/;
-const MAX_FILE_BYTES = 18 * 1024 * 1024; // 18 MB per file
+const MAX_FILE_BYTES = 50 * 1024 * 1024; // 50 MB per file
+const INLINE_SAFE_BYTES = 12 * 1024 * 1024; // Auto-compress files >12 MB before inline Gemini call
 
 function getAiClient() {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -182,11 +187,69 @@ function validateUploadFile(file, label) {
   }
   const buffer = Buffer.from(base64, 'base64');
   if (buffer.length > MAX_FILE_BYTES) {
-    const err = new Error(`${label} exceeds the 18 MB limit.`);
+    const err = new Error(`${label} exceeds the 50 MB limit.`);
     err.status = 400;
     throw err;
   }
   return { mimeType, base64, buffer, name: String(file.name || label).slice(0, 120) };
+}
+
+/**
+ * Keep the original upload intact for storage, while automatically compressing
+ * oversized (>12 MB) PDFs or images so Gemini inline requests never fail on a 50 MB scan.
+ */
+async function compressForGemini(buffer, mimeType, base64) {
+  if (buffer.length <= INLINE_SAFE_BYTES) {
+    return { mimeType, base64, compressed: false };
+  }
+  if (mimeType === 'application/pdf') {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'c10-comp-'));
+    try {
+      const inPath = path.join(tmpDir, 'in.pdf');
+      const outPath = path.join(tmpDir, 'out.pdf');
+      fs.writeFileSync(inPath, buffer);
+      for (const preset of ['/ebook', '/screen']) {
+        execFileSync(
+          'gs',
+          [
+            '-dSAFER',
+            '-dBATCH',
+            '-dNOPAUSE',
+            '-dQUIET',
+            '-sDEVICE=pdfwrite',
+            '-dCompatibilityLevel=1.4',
+            `-dPDFSETTINGS=${preset}`,
+            '-dDetectDuplicateImages=true',
+            '-dCompressFonts=true',
+            `-sOutputFile=${outPath}`,
+            inPath,
+          ],
+          { stdio: 'pipe', timeout: 120000 }
+        );
+        const outBuf = fs.readFileSync(outPath);
+        if (outBuf.length <= INLINE_SAFE_BYTES || preset === '/screen') {
+          return { mimeType: 'application/pdf', base64: outBuf.toString('base64'), compressed: true, byteSize: outBuf.length };
+        }
+      }
+    } catch (err) {
+      console.warn('[compressForGemini] PDF compression skipped:', err?.message);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  } else if (mimeType.startsWith('image/')) {
+    try {
+      const jpg = await sharp(buffer)
+        .rotate()
+        .flatten({ background: '#ffffff' })
+        .resize({ width: 2200, height: 2800, fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality: 82 })
+        .toBuffer();
+      return { mimeType: 'image/jpeg', base64: jpg.toString('base64'), compressed: true, byteSize: jpg.length };
+    } catch (err) {
+      console.warn('[compressForGemini] Image compression skipped:', err?.message);
+    }
+  }
+  return { mimeType, base64, compressed: false };
 }
 
 function sanitizeQuestions(rawQuestions, defaultSubject) {
@@ -309,18 +372,90 @@ app.post('/api/reports/import', (req, res) => {
   }
 });
 
-app.post('/api/check-paper', async (req, res) => {
-  try {
-    const questionPaper = validateUploadFile(req.body?.questionPaper, 'Question paper');
-    const answerSheet = validateUploadFile(req.body?.answerSheet, 'Answer sheet');
-    const customTitle = String(req.body?.title || '').trim().slice(0, 140);
-    const subjectHint = String(req.body?.subject || '').trim().slice(0, 80);
-    const scopeHint = String(req.body?.scope || 'Full syllabus').trim().slice(0, 100);
-    const graceNote = String(req.body?.graceNote || '').trim().slice(0, 500);
-    const feedbackLang = ['en', 'hi', 'hinglish'].includes(req.body?.feedbackLanguage)
-      ? req.body.feedbackLanguage
-      : 'en';
+// --- Async Job Store for AI Paper Checker (prevents proxy timeouts & empty JSON errors) ---
+const gradingJobs = new Map();
+const JOB_TTL_MS = 30 * 60 * 1000;
 
+function cleanupOldJobs() {
+  const now = Date.now();
+  for (const [id, job] of gradingJobs.entries()) {
+    if (now - job.updatedAt > JOB_TTL_MS) gradingJobs.delete(id);
+  }
+}
+
+function updateJob(jobId, patch) {
+  const cur = gradingJobs.get(jobId);
+  if (!cur) return;
+  Object.assign(cur, patch, { updatedAt: Date.now() });
+}
+
+function extractJsonObject(rawText) {
+  let s = String(rawText || '').trim();
+  if (!s) throw new Error('The AI grader returned an empty response. Please try clearer scans or smaller PDFs.');
+  if (s.startsWith('```')) {
+    s = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  }
+  try {
+    return JSON.parse(s);
+  } catch {
+    const first = s.indexOf('{');
+    const last = s.lastIndexOf('}');
+    if (first !== -1 && last > first) {
+      return JSON.parse(s.slice(first, last + 1));
+    }
+    throw new Error('The AI grader returned malformed JSON. Please retry checking this paper.');
+  }
+}
+
+function parseGeminiError(err, fallbackMessage = 'AI request failed.') {
+  const rawBody = typeof err?.body === 'string' ? err.body : '';
+  let apiErrMessage = '';
+  let apiErrReason = '';
+  if (rawBody) {
+    try {
+      const parsedErr = JSON.parse(rawBody);
+      const item = Array.isArray(parsedErr) ? parsedErr[0] : parsedErr;
+      apiErrMessage = item?.error?.message || '';
+      const details = Array.isArray(item?.error?.details) ? item.error.details : [];
+      const info = details.find(d => d?.reason);
+      apiErrReason = info?.reason || '';
+    } catch {
+      // ignore non-JSON body
+    }
+  }
+  const combined = `${apiErrReason} ${apiErrMessage} ${err?.message || ''}`;
+  let status = Number(err?.statusCode || err?.status) || 500;
+  let message = apiErrMessage || err?.message || fallbackMessage;
+  if (
+    status === 403 ||
+    apiErrReason === 'API_KEY_INVALID' ||
+    combined.includes('PERMISSION_DENIED') ||
+    combined.includes('API_KEY_INVALID') ||
+    combined.includes('API key not valid')
+  ) {
+    status = status === 403 ? 403 : 400;
+    message = 'Invalid or unauthorized Gemini API key. Check your key in Settings > Secrets.';
+  } else if (status === 429 || combined.includes('RESOURCE_EXHAUSTED') || combined.includes('too_many_requests')) {
+    status = 429;
+    message = 'AI rate limit or quota reached. Please wait ~30 seconds and try again.';
+  } else if (combined.includes('GEMINI_API_KEY is not configured')) {
+    message = 'GEMINI_API_KEY is not configured. Check your key in Settings > Secrets.';
+  }
+  return { status, message };
+}
+
+async function runCheckPaperJob({
+  jobId,
+  questionPaper,
+  answerSheet,
+  customTitle,
+  subjectHint,
+  scopeHint,
+  graceNote,
+  feedbackLang,
+}) {
+  try {
+    updateJob(jobId, { status: 'running', stage: 'Connecting to Gemini AI and reading your PDFs…', progress: 18 });
     const ai = getAiClient();
 
     const langInstruction = feedbackLang === 'hinglish'
@@ -335,9 +470,11 @@ app.post('/api/check-paper', async (req, res) => {
       'Award step-wise partial marks fairly where deserved (in 0.5 mark increments if appropriate).',
       'Tag deductions accurately using only one of: "" (for full marks or waiver), "Concept", "Calculation", "Incomplete", "Blank part", or "Other".',
       'Group questions into accurate Class 10 sections/subjects (e.g., Biology/Chemistry/Physics for Science; Reading/Grammar/Literature/Writing for Hindi/English; chapter topic group for Maths/Social Science).',
-      'Produce realistic page-by-page handwriting review notes (annotationReview.pages) flagging spelling tips (without extra deduction unless rubric demands), missing steps, circled errors, and ticks for accepted answers.',
+      'Flag spelling mistakes explicitly in notes (e.g. "Spelling tip: respiration") without extra deduction unless the rubric requires it.',
+      'Produce concise page-by-page handwriting review notes (annotationPages) so nothing is missed.',
+      'Keep model answers concise, crisp, and board-exam ready so the JSON stays compact and complete.',
       langInstruction,
-      graceNote ? `Apply these student-requested grace/exemption rules and set waiver=true where fully exempted: ${graceNote}` : '',
+      graceNote ? `Apply these student-requested grace/exemption rules carefully and set waiver=true where fully exempted:\n${graceNote}` : '',
     ].filter(Boolean).join('\n');
 
     const schema = {
@@ -358,9 +495,9 @@ app.post('/api/check-paper', async (req, res) => {
               max: { type: 'number' },
               score: { type: 'number' },
               prompt: { type: 'string' },
-              given: { type: 'string', description: 'Summary of what the student actually wrote (or Left blank)' },
-              answer: { type: 'string', description: 'Ideal board-style model answer' },
-              note: { type: 'string', description: 'Specific teacher feedback explaining marks awarded/deducted' },
+              given: { type: 'string', description: 'Short summary of what the student actually wrote (or Left blank)' },
+              answer: { type: 'string', description: 'Concise ideal board-style model answer' },
+              note: { type: 'string', description: 'Specific teacher feedback explaining marks awarded/deducted and spelling tips' },
               tag: { type: 'string', description: 'One of: "", "Concept", "Calculation", "Incomplete", "Blank part", "Other"' },
               type: { type: 'string', description: 'Multiple choice, Written response, or Mixed response' },
               options: {
@@ -404,54 +541,66 @@ app.post('/api/check-paper', async (req, res) => {
       required: ['title', 'subject', 'scope', 'reviewNote', 'questions', 'annotationPages'],
     };
 
-    const qBlock = questionPaper.mimeType === 'application/pdf'
-      ? { type: 'document', mime_type: 'application/pdf', data: questionPaper.base64 }
-      : { type: 'image', mime_type: questionPaper.mimeType, data: questionPaper.base64 };
+    if (questionPaper.buffer.length > INLINE_SAFE_BYTES || answerSheet.buffer.length > INLINE_SAFE_BYTES) {
+      updateJob(jobId, { stage: 'Optimizing large PDF(s) for AI grading…', progress: 26 });
+    }
+    const [qReady, aReady] = await Promise.all([
+      compressForGemini(questionPaper.buffer, questionPaper.mimeType, questionPaper.base64),
+      compressForGemini(answerSheet.buffer, answerSheet.mimeType, answerSheet.base64),
+    ]);
 
-    const aBlock = answerSheet.mimeType === 'application/pdf'
-      ? { type: 'document', mime_type: 'application/pdf', data: answerSheet.base64 }
-      : { type: 'image', mime_type: answerSheet.mimeType, data: answerSheet.base64 };
+    const qBlock = qReady.mimeType === 'application/pdf'
+      ? { type: 'document', mime_type: 'application/pdf', data: qReady.base64 }
+      : { type: 'image', mime_type: qReady.mimeType, data: qReady.base64 };
+
+    const aBlock = aReady.mimeType === 'application/pdf'
+      ? { type: 'document', mime_type: 'application/pdf', data: aReady.base64 }
+      : { type: 'image', mime_type: aReady.mimeType, data: aReady.base64 };
 
     const promptParts = [
-      'Document 1 below is the Question Paper. Document 2 below is the Student Handwritten Answer Sheet.',
+      'Document 1 below is the Question Paper (it may optionally include a solution key for reference — rely on Document 2 for the student\'s actual answers). Document 2 below is the Student Handwritten Answer Sheet.',
       customTitle ? `Suggested title: ${customTitle}` : '',
       subjectHint ? `Subject hint: ${subjectHint}` : '',
       scopeHint ? `Scope: ${scopeHint}` : '',
       'Grade EVERY question present in the question paper against the student\'s answer sheet. Output valid JSON matching the schema.',
     ].filter(Boolean).join('\n');
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      system_instruction: systemInstruction,
-      input: [
-        { type: 'text', text: promptParts },
-        { type: 'text', text: '--- DOCUMENT 1: QUESTION PAPER ---' },
-        qBlock,
-        { type: 'text', text: '--- DOCUMENT 2: STUDENT ANSWER SHEET ---' },
-        aBlock,
-      ],
-      store: false,
-      generation_config: {
-        thinking_level: 'low',
-      },
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema,
-      },
-    });
-
-    const rawText = interaction.output_text?.trim();
-    if (!rawText) {
-      throw new Error('The AI grader returned an empty response. Please try clearer scans or smaller PDFs.');
-    }
+    updateJob(jobId, { stage: 'Grading every question & checking handwritten answers…', progress: 35 });
 
     let parsed;
-    try {
-      parsed = JSON.parse(rawText);
-    } catch {
-      throw new Error('The AI grader returned malformed JSON. Please retry checking this paper.');
+    let lastParseErr;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        system_instruction: systemInstruction,
+        input: [
+          { type: 'text', text: promptParts },
+          { type: 'text', text: '--- DOCUMENT 1: QUESTION PAPER ---' },
+          qBlock,
+          { type: 'text', text: '--- DOCUMENT 2: STUDENT ANSWER SHEET ---' },
+          aBlock,
+        ],
+        store: false,
+        generation_config: {
+          thinking_level: 'low',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema,
+        },
+      });
+      try {
+        parsed = extractJsonObject(interaction.output_text);
+        break;
+      } catch (parseErr) {
+        lastParseErr = parseErr;
+        if (attempt === 1) {
+          updateJob(jobId, { stage: 'Retrying grading for clean JSON output…', progress: 48 });
+        }
+      }
     }
+    if (!parsed) throw lastParseErr || new Error('Could not parse AI grading output.');
 
     const number = nextPaperNumber();
     const docDir = path.join(uploadsDir, number);
@@ -459,6 +608,7 @@ app.post('/api/check-paper', async (req, res) => {
 
     const qFileName = `question-paper${EXT_FOR_MIME[questionPaper.mimeType] || '.pdf'}`;
     const aFileName = `answer-sheet${EXT_FOR_MIME[answerSheet.mimeType] || '.pdf'}`;
+    const annotatedFileName = 'annotated-handwritten-review.pdf';
     fs.writeFileSync(path.join(docDir, qFileName), questionPaper.buffer);
     fs.writeFileSync(path.join(docDir, aFileName), answerSheet.buffer);
 
@@ -469,79 +619,158 @@ app.post('/api/check-paper', async (req, res) => {
       correct: typeof q.correct === 'number' && q.correct >= 0 ? q.correct : null,
     })), subject);
 
+    const title = customTitle || String(parsed.title || `Class 10 ${subject} Paper ${number}`);
+    const totalScore = Number(sanitizedQs.reduce((a, q) => a + q.score, 0).toFixed(2));
+    const totalMax = Number(sanitizedQs.reduce((a, q) => a + q.max, 0).toFixed(2));
+    const scoreLabel = `${totalScore}/${totalMax}`;
+
     const qUrl = `/api/reports/${number}/document/${qFileName}`;
     const aUrl = `/api/reports/${number}/document/${aFileName}`;
+    const annotatedUrl = `/api/reports/${number}/document/${annotatedFileName}`;
 
-    const annotationReview = Array.isArray(parsed.annotationPages) && parsed.annotationPages.length > 0
-      ? {
-          url: aUrl,
-          pages: parsed.annotationPages.map((p, idx) => ({
-            page: Number(p.page) || idx + 1,
-            items: Array.isArray(p.items) ? p.items.map(it => ({
-              q: String(it.q || ''),
-              score: String(it.score || ''),
-              note: String(it.note || ''),
-              ...(it.label ? { label: String(it.label) } : {}),
-            })) : [],
-          })),
-        }
-      : null;
+    const fallbackPages = Array.isArray(parsed.annotationPages)
+      ? parsed.annotationPages.map((p, idx) => ({
+          page: Number(p.page) || idx + 1,
+          items: Array.isArray(p.items) ? p.items.map(it => ({
+            q: String(it.q || ''),
+            score: String(it.score || ''),
+            note: String(it.note || ''),
+            ...(it.label ? { label: String(it.label) } : {}),
+          })) : [],
+        }))
+      : [];
+
+    // Generate teacher-style red-pen annotated PDF (circles on wrong/spelling, ticks, crosses, grace G, margin notes)
+    let annotationReview = null;
+    let annotatedCreated = false;
+    try {
+      const pdfRes = await buildAnnotatedReviewPdf({
+        ai,
+        answerBuffer: answerSheet.buffer,
+        answerMimeType: answerSheet.mimeType,
+        outputPath: path.join(docDir, annotatedFileName),
+        title,
+        scoreLabel,
+        questions: sanitizedQs,
+        fallbackPages,
+        feedbackLang,
+        onProgress: (stage, progress) => updateJob(jobId, { stage, progress }),
+      });
+      annotatedCreated = pdfRes.byteSize > 0;
+      annotationReview = {
+        url: annotatedUrl,
+        pages: pdfRes.reviewPages.length ? pdfRes.reviewPages : fallbackPages,
+      };
+    } catch (annErr) {
+      console.error('[check-paper][annotator]', annErr?.message || annErr);
+      annotationReview = fallbackPages.length
+        ? { url: aUrl, pages: fallbackPages }
+        : null;
+    }
+
+    updateJob(jobId, { stage: 'Saving report to library…', progress: 95 });
+
+    const documents = [
+      ...(annotatedCreated ? [{ name: 'Annotated handwritten review (red-pen PDF)', url: annotatedUrl }] : []),
+      { name: `Question paper · ${questionPaper.name}`, url: qUrl },
+      { name: `Submitted answer sheet · ${answerSheet.name}`, url: aUrl },
+    ];
 
     const fullReport = summarizeReport({
       number,
-      title: customTitle || String(parsed.title || `Class 10 ${subject} Paper ${number}`),
+      title,
       subject,
       scope: scopeHint || String(parsed.scope || 'Full syllabus'),
       reviewDate: formatDate(),
       reviewNote: String(parsed.reviewNote || 'AI-assisted teacher-style review. Scores are estimates.'),
-      documents: [
-        { name: `Question paper · ${questionPaper.name}`, url: qUrl },
-        { name: `Submitted answer sheet · ${answerSheet.name}`, url: aUrl },
-      ],
+      documents,
       annotationReview,
       questions: sanitizedQs,
       source: 'ai',
     });
 
     fs.writeFileSync(path.join(userReportsDir, `${number}.json`), JSON.stringify(fullReport, null, 2));
-    res.status(201).json({ report: fullReport });
+    updateJob(jobId, {
+      status: 'done',
+      stage: annotatedCreated ? 'Paper checked & red-pen annotated PDF ready!' : 'Paper checked and saved!',
+      progress: 100,
+      report: fullReport,
+      annotatedPdfUrl: annotatedCreated ? annotatedUrl : null,
+    });
   } catch (err) {
     console.error('[check-paper]', err?.name, err?.statusCode || err?.status, err?.body || err?.message);
-    const rawBody = typeof err?.body === 'string' ? err.body : '';
-    let apiErrMessage = '';
-    let apiErrReason = '';
-    if (rawBody) {
-      try {
-        const parsedErr = JSON.parse(rawBody);
-        const item = Array.isArray(parsedErr) ? parsedErr[0] : parsedErr;
-        apiErrMessage = item?.error?.message || '';
-        const details = Array.isArray(item?.error?.details) ? item.error.details : [];
-        const info = details.find(d => d?.reason);
-        apiErrReason = info?.reason || '';
-      } catch {
-        // leave empty
-      }
-    }
-    const combined = `${apiErrReason} ${apiErrMessage} ${err?.message || ''}`;
-    let status = Number(err?.statusCode || err?.status) || 500;
-    let message = apiErrMessage || err?.message || 'Failed to check paper with AI.';
-    if (
-      status === 403 ||
-      apiErrReason === 'API_KEY_INVALID' ||
-      combined.includes('PERMISSION_DENIED') ||
-      combined.includes('API_KEY_INVALID') ||
-      combined.includes('API key not valid')
-    ) {
-      status = status === 403 ? 403 : 400;
-      message = 'Invalid or unauthorized Gemini API key. Check your key in Settings > Secrets.';
-    } else if (status === 429 || combined.includes('RESOURCE_EXHAUSTED')) {
-      status = 429;
-      message = 'AI quota limit reached. Please wait a moment and try again or check billing in Settings > Secrets.';
-    } else if (combined.includes('GEMINI_API_KEY is not configured')) {
-      message = 'GEMINI_API_KEY is not configured. Check your key in Settings > Secrets.';
-    }
-    res.status(status).json({ error: message });
+    const { message } = parseGeminiError(err, 'Failed to check paper with AI.');
+    updateJob(jobId, {
+      status: 'error',
+      stage: 'Failed',
+      progress: 0,
+      error: message,
+    });
   }
+}
+
+app.post('/api/check-paper', (req, res) => {
+  cleanupOldJobs();
+  try {
+    const questionPaper = validateUploadFile(req.body?.questionPaper, 'Question paper');
+    const answerSheet = validateUploadFile(req.body?.answerSheet, 'Answer sheet');
+    const customTitle = String(req.body?.title || '').trim().slice(0, 140);
+    const subjectHint = String(req.body?.subject || '').trim().slice(0, 80);
+    const scopeHint = String(req.body?.scope || 'Full syllabus').trim().slice(0, 100);
+    const graceNote = String(req.body?.graceNote || '').trim().slice(0, 2000);
+    const feedbackLang = ['en', 'hi', 'hinglish'].includes(req.body?.feedbackLanguage)
+      ? req.body.feedbackLanguage
+      : 'en';
+
+    const jobId = crypto.randomUUID();
+    gradingJobs.set(jobId, {
+      jobId,
+      status: 'running',
+      stage: 'Starting paper check…',
+      progress: 8,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+
+    // Fire background grading so the HTTP response returns instantly (zero proxy timeout)
+    setImmediate(() => {
+      runCheckPaperJob({
+        jobId,
+        questionPaper,
+        answerSheet,
+        customTitle,
+        subjectHint,
+        scopeHint,
+        graceNote,
+        feedbackLang,
+      });
+    });
+
+    return res.status(202).json({
+      jobId,
+      status: 'running',
+      stage: 'Starting paper check…',
+      progress: 8,
+    });
+  } catch (err) {
+    return res.status(err?.status || 400).json({ error: err.message || 'Invalid upload request.' });
+  }
+});
+
+app.get('/api/check-paper/:jobId', (req, res) => {
+  cleanupOldJobs();
+  const job = gradingJobs.get(String(req.params.jobId || ''));
+  if (!job) {
+    return res.status(404).json({ error: 'Grading job not found or expired. Please submit again.' });
+  }
+  return res.json({
+    jobId: job.jobId,
+    status: job.status,
+    stage: job.stage,
+    progress: job.progress,
+    ...(job.status === 'done' ? { report: job.report, annotatedPdfUrl: job.annotatedPdfUrl || null } : {}),
+    ...(job.status === 'error' ? { error: job.error || 'Paper check failed.' } : {}),
+  });
 });
 
 function sendGeminiError(res, err, fallbackMessage = 'AI request failed.') {
@@ -671,7 +900,7 @@ app.post('/api/analyze-doc', async (req, res) => {
     if (!base64) return res.status(400).json({ error: 'Uploaded file is empty.' });
     const buf = Buffer.from(base64, 'base64');
     if (buf.length > MAX_FILE_BYTES) {
-      return res.status(400).json({ error: 'File exceeds the 18 MB limit.' });
+      return res.status(400).json({ error: 'File exceeds the 50 MB limit.' });
     }
 
     const mode = ['summary', 'extract', 'qa'].includes(req.body?.mode) ? req.body.mode : 'summary';
@@ -682,11 +911,15 @@ app.post('/api/analyze-doc', async (req, res) => {
         ? `Answer the following question strictly grounded in the attached file "${name}". Quote relevant sections/numbers where helpful and say clearly if the file does not contain the answer.\n\nQuestion: ${question || 'What are the most important details in this file?'}`
         : `Summarize the attached file "${name}" into: (1) Brief Overview, (2) Key Points & Takeaways, (3) Important Terms / Formulas / Facts, and (4) Recommended Study or Action Items.${question ? `\nAdditional focus: ${question}` : ''}`;
 
+    const ready = (mimeType === 'application/pdf' || mimeType.startsWith('image/'))
+      ? await compressForGemini(buf, mimeType, base64)
+      : { mimeType, base64 };
+
     const fileBlock = mimeType === 'text/plain' || mimeType === 'text/csv'
       ? { type: 'text', text: `--- FILE CONTENT (${name}) ---\n${buf.toString('utf8').slice(0, 120000)}` }
-      : mimeType.startsWith('image/')
-        ? { type: 'image', mime_type: mimeType, data: base64 }
-        : { type: 'document', mime_type: mimeType, data: base64 };
+      : ready.mimeType.startsWith('image/')
+        ? { type: 'image', mime_type: ready.mimeType, data: ready.base64 }
+        : { type: 'document', mime_type: ready.mimeType, data: ready.base64 };
 
     const ai = getAiClient();
     const interaction = await ai.interactions.create({
@@ -852,6 +1085,19 @@ app.post('/api/web-research', async (req, res) => {
 
 // Serve static built site from dist
 app.use(express.static(distDir, { extensions: ['html'] }));
+
+// Express JSON error handler (ensures PayloadTooLarge / bad JSON returns JSON, never HTML)
+app.use((err, req, res, next) => {
+  if (!err) return next();
+  if (req.path.startsWith('/api/')) {
+    const status = err.type === 'entity.too.large' ? 413 : (Number(err.status) || 400);
+    const msg = err.type === 'entity.too.large'
+      ? 'Uploaded files are too large together (limit 50 MB per file / ~100 MB total). Please compress the PDFs and try again.'
+      : (err.message || 'Invalid request payload.');
+    return res.status(status).json({ error: msg });
+  }
+  return next(err);
+});
 
 // Fallback 404 handler (Express 5 compatible)
 app.use((req, res) => {

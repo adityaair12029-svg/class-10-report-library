@@ -124,6 +124,8 @@ h3{font-size:16px;letter-spacing:-.02em;margin:0 0 4px}
 .status-box{margin-top:12px;padding:12px 14px;border-radius:10px;font-size:14px;background:var(--soft);color:var(--ink)}
 .status-box.err{background:var(--err-bg);color:var(--err-fg)}
 .status-box.ok{background:var(--ok-bg);color:var(--ok-fg)}
+.job-track{height:8px;background:#cbd5e166;border-radius:99px;overflow:hidden;margin-top:9px}
+.job-fill{height:100%;background:linear-gradient(90deg,#008dc4,#087e78);border-radius:99px;transition:width .4s ease}
 .chapter-item{border-top:1px solid var(--line);padding:13px 0;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:14px;align-items:center}
 .chapter-item:first-child{border-top:0}
 .mistake-card{background:var(--paper);border:1px solid var(--line);border-radius:15px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
@@ -670,7 +672,10 @@ function renderReports(){
   const term=el('search').value.toLowerCase().trim(),sub=el('subject').value,ch=el('chapter').value,dir=el('sort').value==='asc'?1:-1;
   const rows=data.filter(r=>(!term||[r.title,r.number,...(r.chapters||[])].join(' ').toLowerCase().includes(term))&&(!sub||r.subject===sub||(r.areas||[]).includes(sub)||(r.sections||[]).some(s=>s.name===sub))&&(!ch||(r.chapters||[]).includes(ch))).sort((a,b)=>dir*(Number(a.number)-Number(b.number)));
   el('count').textContent=rows.length+' report'+(rows.length===1?'':'s');
-  el('reports').innerHTML=rows.map(r=>'<article class="report"><div class="paper-number">'+esc(r.number)+'</div><div><h3 class="report-title">'+esc(r.title)+'</h3><p class="report-meta">'+esc(r.subject)+' · '+esc(r.scope||(r.chapters||[]).join(', '))+(r.reviewDate?' · Reviewed '+esc(r.reviewDate):'')+(r.source==='ai'?' · <span class="badge neutral">AI Checked</span>':r.source==='imported'?' · <span class="badge neutral">Imported</span>':'')+'</p></div><div class="report-score-wrap"><div class="report-score">'+fmt(r.score)+' <small>/ '+fmt(r.maximum)+'</small></div><div class="track"><div class="fill" style="width:'+pct(r.score,r.maximum)+'%"></div></div><small>'+pct(r.score,r.maximum).toFixed(1)+'%</small></div><div class="actions"><a class="btn primary" href="'+reportHref(r)+'">Open report →</a><button class="btn" data-copy="'+esc(r.number)+'">Copy link</button>'+(r.source!=='builtin'?'<button class="btn danger small" data-del="'+esc(r.number)+'">Delete</button>':'')+'</div></article>').join('')||'<div class="empty">No reports match your filters.</div>';
+  el('reports').innerHTML=rows.map(r=>{
+    const annUrl=r.annotationReview?.url&&/annotated-handwritten-review\.pdf/i.test(r.annotationReview.url)?r.annotationReview.url:'';
+    return '<article class="report"><div class="paper-number">'+esc(r.number)+'</div><div><h3 class="report-title">'+esc(r.title)+'</h3><p class="report-meta">'+esc(r.subject)+' · '+esc(r.scope||(r.chapters||[]).join(', '))+(r.reviewDate?' · Reviewed '+esc(r.reviewDate):'')+(r.source==='ai'?' · <span class="badge neutral">AI Checked</span>':r.source==='imported'?' · <span class="badge neutral">Imported</span>':'')+'</p></div><div class="report-score-wrap"><div class="report-score">'+fmt(r.score)+' <small>/ '+fmt(r.maximum)+'</small></div><div class="track"><div class="fill" style="width:'+pct(r.score,r.maximum)+'%"></div></div><small>'+pct(r.score,r.maximum).toFixed(1)+'%</small></div><div class="actions"><a class="btn primary" href="'+reportHref(r)+'">Open report →</a>'+(annUrl?'<a class="btn small" href="'+esc(annUrl)+'" target="_blank" rel="noopener">Checked PDF ↗</a>':'')+'<button class="btn" data-copy="'+esc(r.number)+'">Copy link</button>'+(r.source!=='builtin'?'<button class="btn danger small" data-del="'+esc(r.number)+'">Delete</button>':'')+'</div></article>';
+  }).join('')||'<div class="empty">No reports match your filters.</div>';
   document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const r=data.find(x=>x.number===b.dataset.copy);const url=new URL(reportHref(r),location.href).href;try{await navigator.clipboard.writeText(url);el('message').textContent='Report link copied.'}catch(e){el('message').textContent=url}});
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
     const num=b.dataset.del;
@@ -773,18 +778,38 @@ el('logAttemptForm').addEventListener('submit',e=>{
   writeJson('class10-timer-logs',timerLogs);el('logNote').value='';el('logScore').value='';renderLogs();
 });
 
-// AI Paper Checker
+// Safe JSON response helper (prevents "Unexpected end of JSON input" on empty/proxy responses)
+async function readJsonSafe(res){
+  const text=await res.text();
+  if(!text||!text.trim()){
+    if(!res.ok)throw new Error('Server returned an empty error (HTTP '+res.status+'). Please retry.');
+    throw new Error('Server returned an empty response. Please retry.');
+  }
+  try{
+    return JSON.parse(text);
+  }catch{
+    const hint=res.status===413?'Uploaded files are too large. Try smaller/compressed PDFs.':('Server returned non-JSON response (HTTP '+res.status+'). Please retry.');
+    throw new Error(hint);
+  }
+}
+
+// AI Paper Checker (async job + live polling + red-pen annotated PDF)
 const readAsBase64=file=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve({name:file.name,mimeType:file.type||'application/pdf',data:r.result});r.onerror=()=>reject(new Error('Failed to read '+file.name));r.readAsDataURL(file)});
+const waitMs=ms=>new Promise(r=>setTimeout(r,ms));
 el('checkerForm').addEventListener('submit',async e=>{
   e.preventDefault();
   const qFile=el('qPaperFile').files[0], aFile=el('aSheetFile').files[0];
   if(!qFile||!aFile)return;
   const btn=el('checkSubmitBtn'), status=el('checkerStatus');
+  const setProgress=(msg,p)=>{
+    const pctVal=Math.max(4,Math.min(100,Number(p)||8));
+    status.innerHTML='<div class="status-box"><b>'+esc(msg)+'</b> <span class="muted">('+pctVal+'%)</span><div class="job-track"><div class="job-fill" style="width:'+pctVal+'%"></div></div></div>';
+  };
   btn.disabled=true;
-  status.innerHTML='<div class="status-box">Uploading and checking your paper with Gemini AI… This can take 20–60 seconds depending on page count.</div>';
+  setProgress('Reading PDFs & uploading to server…',5);
   try{
     const [questionPaper,answerSheet]=await Promise.all([readAsBase64(qFile),readAsBase64(aFile)]);
-    const res=await fetch('/api/check-paper',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    const startRes=await fetch('/api/check-paper',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       questionPaper,answerSheet,
       title:el('paperTitleInput').value.trim(),
       subject:el('paperSubjectInput').value.trim(),
@@ -792,11 +817,35 @@ el('checkerForm').addEventListener('submit',async e=>{
       feedbackLanguage:el('feedbackLangSelect').value,
       graceNote:el('graceNoteInput').value.trim()
     })});
-    const body=await res.json();
-    if(!res.ok)throw new Error(body.error||'Grading failed.');
+    const startBody=await readJsonSafe(startRes);
+    if(!startRes.ok)throw new Error(startBody.error||'Could not start paper check.');
+
+    let finalBody=startBody;
+    if(startBody.jobId && startBody.status==='running'){
+      setProgress(startBody.stage||'Grading paper & marking red-pen PDF…',startBody.progress||10);
+      const startedAt=Date.now();
+      while(true){
+        await waitMs(2200);
+        if(Date.now()-startedAt>8*60*1000)throw new Error('Checking took longer than expected. Please try again with clearer or fewer pages.');
+        const pollRes=await fetch('/api/check-paper/'+encodeURIComponent(startBody.jobId),{cache:'no-store'});
+        const pollBody=await readJsonSafe(pollRes);
+        if(!pollRes.ok)throw new Error(pollBody.error||'Failed while checking job status.');
+        if(pollBody.status==='running'){
+          setProgress(pollBody.stage||'Checking answer sheet…',pollBody.progress||30);
+          continue;
+        }
+        if(pollBody.status==='error')throw new Error(pollBody.error||'Paper check failed.');
+        finalBody=pollBody;
+        break;
+      }
+    }
+
     await loadLiveReports();
-    const r=body.report;
-    status.innerHTML='<div class="status-box ok"><b>Paper '+esc(r.number)+' checked!</b> Score: '+fmt(r.score)+' / '+fmt(r.maximum)+' ('+pct(r.score,r.maximum).toFixed(1)+'%). <a class="btn primary small" style="margin-left:8px" href="'+reportHref(r)+'">Open full report →</a></div>';
+    const r=finalBody.report;
+    const pdfBtn=finalBody.annotatedPdfUrl
+      ?'<a class="btn small" style="margin-left:6px" href="'+esc(finalBody.annotatedPdfUrl)+'" target="_blank" rel="noopener">Open Checked PDF ↗</a>'
+      :'';
+    status.innerHTML='<div class="status-box ok"><b>Paper '+esc(r.number)+' checked!</b> Score: '+fmt(r.score)+' / '+fmt(r.maximum)+' ('+pct(r.score,r.maximum).toFixed(1)+'%).'+(finalBody.annotatedPdfUrl?' Red-pen annotated PDF generated with circles, ticks &amp; notes.':'')+'<div class="actions" style="margin-top:8px"><a class="btn primary small" href="'+reportHref(r)+'">Open full report →</a>'+pdfBtn+'</div></div>';
     el('checkerForm').reset();
   }catch(err){
     status.innerHTML='<div class="status-box err"><b>Could not check paper:</b> '+esc(err.message||'Unknown error')+'</div>';
@@ -835,7 +884,7 @@ el('importReportInput').onchange=async e=>{
   try{
     const report=JSON.parse(await f.text());
     const res=await fetch('/api/reports/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({report})});
-    const body=await res.json();
+    const body=await readJsonSafe(res);
     if(!res.ok)throw new Error(body.error||'Import failed.');
     await loadLiveReports();
     el('importReportMsg').innerHTML='<div class="status-box ok">Imported as Paper '+esc(body.report.number)+'. <a class="btn primary small" style="margin-left:8px" href="'+reportHref(body.report)+'">Open report →</a></div>';
@@ -896,7 +945,7 @@ el('chatForm').addEventListener('submit',async e=>{
       systemInstruction:el('chatRole').value==='custom'?el('chatCustomSys').value.trim():'',
       messages:chatHistory.map(m=>({role:m.role,text:m.text}))
     })});
-    const body=await res.json();
+    const body=await readJsonSafe(res);
     if(!res.ok)throw new Error(body.error||'Chat failed.');
     chatHistory.push({role:'model',text:body.reply,model:body.model});
     writeJson('class10-chat-history',chatHistory);
@@ -924,7 +973,7 @@ el('docForm').addEventListener('submit',async e=>{
       mode:el('docMode').value,
       question:el('docQuestion').value.trim()
     })});
-    const body=await res.json();
+    const body=await readJsonSafe(res);
     if(!res.ok)throw new Error(body.error||'Analysis failed.');
     st.innerHTML='<div class="status-box ok">Analysis ready for <b>'+esc(body.fileName)+'</b>.</div>';
     out.textContent=body.result;
@@ -950,7 +999,7 @@ el('semSearchForm').addEventListener('submit',async e=>{
   try{
     const media=mf?await readAsBase64(mf):undefined;
     const res=await fetch('/api/semantic-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,media,limit:12})});
-    const body=await res.json();
+    const body=await readJsonSafe(res);
     if(!res.ok)throw new Error(body.error||'Semantic search failed.');
     st.innerHTML='<div class="status-box ok">Matched across <b>'+body.indexedCount+'</b> questions (newly embedded: '+body.newlyEmbedded+').</div>';
     results.innerHTML=(body.matches||[]).map(m=>{
@@ -978,7 +1027,7 @@ el('researchForm').addEventListener('submit',async e=>{
   st.innerHTML='<div class="status-box">Searching the web &amp; synthesizing cited findings…</div>';
   try{
     const res=await fetch('/api/web-research',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query})});
-    const body=await res.json();
+    const body=await readJsonSafe(res);
     if(!res.ok)throw new Error(body.error||'Web research failed.');
     st.innerHTML='<div class="status-box ok">Research complete with <b>'+((body.sources||[]).length)+'</b> cited source(s).</div>';
     out.textContent=body.report;
