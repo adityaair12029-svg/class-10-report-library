@@ -158,13 +158,25 @@
       '<div class="card"><div class="head plain"><h2>Feedback Spotlight</h2><button class="btn" id="spotHelp">How it works</button></div><div class="ring-layout">'+donut(errorGroups,errors.length,'Questions with deductions')+'<div>'+errorGroups.map((s,i)=>'<button class="spot" data-error="'+i+'"><span class="pct">'+fmt(pct(s.n,errors.length))+'%</span><span>'+s.name+'<small>'+s.n+' questions</small></span><span class="arrow">›</span></button>').join('')+'</div></div><div id="spotNote" hidden class="notice">Feedback groups use the notes from the review. Fully exempt questions are excluded from deductions.</div></div>'+
     '<div class="grid two"><div class="card"><h2>Subject score</h2>'+subjectBars()+'</div><div class="card"><h2>Difficulty analysis</h2>'+difficultyRows()+'</div></div>'+
     '<div class="card"><div class="head"><h2>Marks by question</h2><span class="tag">Select a bar to review</span></div><div id="paceChart"></div></div>'+
-    '<div class="grid two"><div class="card"><h2>Exam timing</h2><p class="muted-note">Time per question and total time were not recorded.</p></div><div class="card"><h2>Review notes</h2><p class="muted-note">'+esc(data.reviewNote||'Scores are board-style estimates.')+'</p><button class="btn primary" id="reviewAll">Review questions</button></div></div>';
+    '<div class="grid two"><div class="card"><h2>Exam timing</h2><p class="muted-note">Time per question and total time were not recorded.</p></div><div class="card"><h2>Review notes</h2><p class="muted-note">'+esc(data.reviewNote||'Scores are board-style estimates.')+'</p><div class="toolbar"><button class="btn primary" id="reviewAll">Review questions</button>'+(data.number?'<a class="btn" href="/api/reports/'+encodeURIComponent(data.number)+'/report-card.pdf" target="_blank" rel="noopener">Report Card PDF ↗</a>':'')+(!data.readOnlyShare&&data.number?'<button class="btn" id="shareReportBtn">Share link</button>':'')+'</div><div id="shareResult"></div></div></div>';
     if(data.documents?.length) {
       $('summaryContent').insertAdjacentHTML('beforeend','<div class="card"><h2>Paper documents</h2><p class="muted-note">Open a PDF in your browser or download it for later. Public copies omit identifying details.</p>'+data.documents.map(d=>'<div class="document-row"><div class="row"><b>'+esc(d.name)+'</b><a class="btn" href="'+esc(d.url)+'" target="_blank" rel="noopener">Open PDF ↗</a></div><details><summary>Preview PDF</summary><object class="pdf-preview" data="'+esc(d.url)+'" type="application/pdf"><a href="'+esc(d.url)+'">Open PDF</a></object></details></div>').join('')+'</div>');
     }
     $('spotHelp').onclick=()=>{$('spotNote').hidden=!$('spotNote').hidden};
     document.querySelectorAll('[data-error]').forEach(b=>b.onclick=()=>{qSubject='all';qStatus='deductions';qType='all';qSelected=errors.find(q=>errorGroup(q)===errorGroups[+b.dataset.error].name)?.id;go('questions',true)});
     $('reviewAll').onclick=()=>{qSubject='all';qStatus='all';qSelected=null;go('questions',true)};
+    if($('shareReportBtn'))$('shareReportBtn').onclick=async()=>{
+      const btn=$('shareReportBtn'), out=$('shareResult');
+      btn.disabled=true; out.innerHTML='<p class="muted-note">Creating read-only share link…</p>';
+      try{
+        const res=await fetch('/api/reports/'+encodeURIComponent(data.number)+'/share',{method:'POST'});
+        const body=await res.json();
+        if(!res.ok)throw new Error(body.error||'Could not create link.');
+        const fullUrl=location.origin+body.shareUrl;
+        out.innerHTML='<div class="share-box"><input type="text" readonly value="'+esc(fullUrl)+'" id="shareUrlIn" aria-label="Shareable read-only link"><button type="button" class="btn small primary" id="copyShareBtn">Copy link</button><a class="btn small" href="'+esc(body.shareUrl)+'" target="_blank" rel="noopener">Open ↗</a></div>';
+        $('copyShareBtn').onclick=async()=>{try{await navigator.clipboard.writeText(fullUrl);$('copyShareBtn').textContent='Copied ✓'}catch{$('shareUrlIn').select();document.execCommand('copy');$('copyShareBtn').textContent='Copied ✓'}};
+      }catch(err){out.innerHTML='<p class="muted-note" style="color:var(--red)">'+esc(err.message)+'</p>'}finally{btn.disabled=false}
+    };
     $('paceChart').innerHTML=questionBars(qs);
     bindChartLinks($('paceChart'));
   }
@@ -210,7 +222,32 @@
     return '<div class="question-grid">'+list.map(q=>'<button class="qnum '+state(q)+(q.id===selected?' selected':'')+'" data-'+attr+'="'+q.id+'" title="Question '+q.id+' · '+fmt(q.score)+'/'+q.max+'">'+q.id+'</button>').join('')+'</div>';
   }
   function detail(q) {
-    return '<div class="question-detail"><div class="row"><h3>Question '+q.id+' · '+esc(q.subject)+'</h3><b>'+fmt(q.score)+' / '+q.max+'</b></div><div class="tag">'+esc(q.chapter)+'</div><p><b>'+esc(q.prompt)+'</b></p><p><b>Submitted answer</b></p><div class="answer">'+esc(q.given)+'</div><p>'+esc(q.note)+'</p>'+(q.parts?.length?'<div class="answer">'+q.parts.map(p=>'<div class="row"><span>'+esc(p.label)+'</span><b>'+esc(p.marks)+'</b></div>').join('')+'</div>':'')+'<details><summary>Model answer</summary><div class="answer">'+esc(q.answer)+'</div></details></div>';
+    return '<div class="question-detail"><div class="row"><h3>Question '+q.id+' · '+esc(q.subject)+'</h3><b>'+fmt(q.score)+' / '+q.max+'</b></div><div class="tag">'+esc(q.chapter)+'</div><p><b>'+esc(q.prompt)+'</b></p><p><b>Submitted answer</b></p><div class="answer">'+esc(q.given)+'</div><p>'+esc(q.note)+'</p>'+(q.parts?.length?'<div class="answer">'+q.parts.map(p=>'<div class="row"><span>'+esc(p.label)+'</span><b>'+esc(p.marks)+'</b></div>').join('')+'</div>':'')+'<div class="toolbar" style="margin:12px 0"><button type="button" class="btn small primary" data-ask-q="'+q.id+'">Ask AI Tutor about Q'+q.id+'</button><button type="button" class="btn small" data-bi-q="'+q.id+'">EN + हिंदी Marking Scheme</button></div><div id="biBox-'+q.id+'"></div><details><summary>Model answer</summary><div class="answer">'+esc(q.answer)+'</div></details></div>';
+  }
+  function bindDetailTools(){
+    document.querySelectorAll('[data-ask-q]').forEach(b=>b.onclick=()=>{
+      const q=qs.find(x=>x.id===+b.dataset.askQ);
+      if(q)openTutorForQuestion(q);
+    });
+    document.querySelectorAll('[data-bi-q]').forEach(b=>b.onclick=async()=>{
+      const q=qs.find(x=>x.id===+b.dataset.biQ);
+      const box=$('biBox-'+q.id);
+      if(!q||!box)return;
+      const cacheKey='c10-bi-'+data.number+'-'+q.id;
+      try{
+        const cached=localStorage.getItem(cacheKey);
+        if(cached){const d=JSON.parse(cached);box.innerHTML='<div class="bilingual-grid"><div class="bilingual-col"><h4>English Marking Scheme</h4><div>'+esc(d.english)+'</div></div><div class="bilingual-col"><h4>हिंदी अंक योजना</h4><div>'+esc(d.hindi)+'</div></div></div>'+(d.tip?'<div class="notice"><b>Board Tip:</b> '+esc(d.tip)+'</div>':'');return;}
+      }catch{}
+      b.disabled=true;
+      box.innerHTML='<p class="muted-note">Preparing side-by-side English + Hindi marking scheme…</p>';
+      try{
+        const res=await fetch('/api/translate-solution',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:q.prompt,answer:q.answer,note:q.note})});
+        const d=await res.json();
+        if(!res.ok)throw new Error(d.error||'Failed to generate bilingual view.');
+        try{localStorage.setItem(cacheKey,JSON.stringify(d))}catch{}
+        box.innerHTML='<div class="bilingual-grid"><div class="bilingual-col"><h4>English Marking Scheme</h4><div>'+esc(d.english)+'</div></div><div class="bilingual-col"><h4>हिंदी अंक योजना</h4><div>'+esc(d.hindi)+'</div></div></div>'+(d.tip?'<div class="notice"><b>Board Tip:</b> '+esc(d.tip)+'</div>':'');
+      }catch(err){box.innerHTML='<p class="muted-note" style="color:var(--red)">'+esc(err.message)+'</p>'}finally{b.disabled=false}
+    });
   }
   function bindGrid(attr, fn) {
     document.querySelectorAll('[data-'+attr+']').forEach(b=>b.onclick=()=>fn(+b.dataset[attr.replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]));
@@ -229,7 +266,7 @@
       (chapters.filter(c=>c.category===chapterGroup).map(c=>{let s=sum(c.qs);return '<div class="chapter-block"><div class="row"><h3>'+esc(c.name)+'</h3><span>'+fmt(s.score)+' / '+s.max+'</span></div>'+grid(c.qs,null,'chapter-q')+'</div>'}).join('')||'<div class="empty">No chapters in this group.</div>')+'<div id="chapterDetail"></div></div>';
     $('chapterSubject').onchange=e=>{chapterSubject=e.target.value;chapterGroup='Strengths';renderChapters()};
     document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{chapterGroup=b.dataset.cat;renderChapters()});
-    bindGrid('chapter-q',id=>{$('chapterDetail').innerHTML=detail(qs.find(q=>q.id===id));$('chapterDetail').scrollIntoView({block:'nearest'})});
+    bindGrid('chapter-q',id=>{$('chapterDetail').innerHTML=detail(qs.find(q=>q.id===id));bindDetailTools();$('chapterDetail').scrollIntoView({block:'nearest'})});
   }
   function renderQuestions() {
     let list=qs.filter(q=>(qSubject==='all'||q.subject===qSubject)&&(qStatus==='all'||(qStatus==='deductions'?(!q.waiver&&q.score<q.max):state(q)===qStatus))&&(qType==='all'||questionType(q)===({choice:'Multiple choice',written:'Written response',mixed:'Mixed response'})[qType]));
@@ -246,6 +283,7 @@
     $('qType').onchange=e=>{qType=e.target.value;qSelected=null;renderQuestions()};
     document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{analysisMode=b.dataset.mode;renderQuestions()});
     bindGrid('question-q',id=>{qSelected=id;renderQuestions();document.querySelector('#questionContent .question-detail')?.scrollIntoView({block:'nearest'})});
+    bindDetailTools();
   }
   function renderKey() {
     const list=qs.filter(q=>keySubject==='all'||q.subject===keySubject);
@@ -262,8 +300,14 @@
     const isImage=/\.(png|jpe?g|webp)(\?|$)/i.test(review.url||'');
     const pdfSrc=esc(review.url)+(isImage?'':'#page='+page.page);
     const notesHtml='<div class="card split-pane-notes"><div class="head"><h2>Page '+page.page+' analysis</h2><a class="btn small" href="'+pdfSrc+'" target="_blank" rel="noopener">Open full view ↗</a></div>'+
-      page.items.map(item=>'<div class="chapter-block"><div class="row"><h3>'+esc(item.q)+'</h3><b class="review-mark">'+esc(item.score)+'</b></div><p>'+esc(item.note)+'</p>'+
-        [item.label,item.label2].filter(Boolean).map(label=>'<span class="correction-label" lang="'+(/[\u0900-\u097f]/.test(label)?'hi':'en')+'">'+esc(label)+'</span>').join('')+'</div>').join('')+'</div>';
+      page.items.map(item=>{
+        const m=String(item.q||'').match(/Q?\s*(\d+)/i);
+        const qid=m?Number(m[1]):null;
+        const matched=qid&&qs.some(x=>x.id===qid);
+        return '<div class="chapter-block"><div class="row"><h3>'+esc(item.q)+'</h3><b class="review-mark">'+esc(item.score)+'</b></div><p>'+esc(item.note)+'</p>'+
+          [item.label,item.label2].filter(Boolean).map(label=>'<span class="correction-label" lang="'+(/[\u0900-\u097f]/.test(label)?'hi':'en')+'">'+esc(label)+'</span>').join('')+
+          (matched?'<div class="toolbar" style="margin-top:8px"><button type="button" class="btn small" data-jump-q="'+qid+'">Jump to Q'+qid+' →</button><button type="button" class="btn small" data-ask-hw="'+qid+'">Ask AI</button></div>':'')+'</div>';
+      }).join('')+'</div>';
     const pdfHtml=review.url?'<div class="split-pane-pdf">'+(isImage?'<img src="'+esc(review.url)+'" alt="Submitted answer sheet">':'<object data="'+pdfSrc+'" type="application/pdf"><p style="padding:18px"><a class="btn primary" href="'+pdfSrc+'" target="_blank" rel="noopener">Open annotated PDF ↗</a></p></object>')+'</div>':'';
     $('handwritingContent').innerHTML='<div class="card"><div class="head"><h2>'+esc(tr('handwriting'))+'</h2><div class="toolbar">'+(review.url?'<button class="btn '+(splitPdf?'active':'')+'" id="toggleSplit">'+esc(splitPdf?tr('splitOn'):tr('splitOff'))+'</button><a class="btn primary" href="'+esc(review.url)+'" target="_blank" rel="noopener">Open PDF ↗</a>':'')+'</div></div>'+
       '<p class="muted-note">AI-assisted teacher-style review. Red ticks show accepted work, circles flag corrections, and G marks grace credit. Score: '+fmt(total.score)+'/'+total.max+'. Spelling suggestions carry no separate deduction.</p>'+
@@ -271,6 +315,8 @@
       (splitPdf&&review.url?'<div class="split-view">'+pdfHtml+notesHtml+'</div>':notesHtml);
     if($('toggleSplit'))$('toggleSplit').onclick=()=>{splitPdf=!splitPdf;renderHandwriting()};
     document.querySelectorAll('[data-review-page]').forEach(b=>b.onclick=()=>{reviewPage=+b.dataset.reviewPage;renderHandwriting()});
+    document.querySelectorAll('[data-jump-q]').forEach(b=>b.onclick=()=>{qSubject='all';qStatus='all';qType='all';qSelected=+b.dataset.jumpQ;go('questions',true)});
+    document.querySelectorAll('[data-ask-hw]').forEach(b=>b.onclick=()=>{const q=qs.find(x=>x.id===+b.dataset.askHw);if(q)openTutorForQuestion(q)});
   }
   function renderCards() {
     const list=cardFilter==='all'?qs:cardFilter==='flagged'?qs.filter(q=>attempts[q.id]?.flagged):qs.filter(q=>!q.waiver&&q.score<q.max);
@@ -367,6 +413,54 @@
     if($('timerResetBtn'))$('timerResetBtn').onclick=()=>{stopTimer();timerRemainSec=timerTotalSec;timerElapsedSec=0;updateClockDom()};
     if($('timerLogBtn'))$('timerLogBtn').onclick=()=>saveTimerLog($('timerMsg'));
   }
+  // --- Inline Question AI Tutor Slide-Over Drawer ---
+  let tutorQ=null, tutorMsgs=[];
+  function ensureTutorDrawer(){
+    if($('tutorDrawer'))return;
+    const bd=document.createElement('div');bd.id='tutorBackdrop';bd.className='tutor-backdrop';bd.hidden=true;
+    const dr=document.createElement('aside');dr.id='tutorDrawer';dr.className='tutor-drawer';dr.hidden=true;
+    dr.innerHTML='<div class="tutor-head"><div><b id="tutorTitle">AI Tutor</b><div class="muted-note" id="tutorSub" style="margin:0;font-size:12px"></div></div><button type="button" class="btn small" id="tutorCloseBtn">✕</button></div><div class="tutor-msgs" id="tutorMsgs"></div><form class="tutor-form" id="tutorForm"><input type="text" id="tutorInput" placeholder="Ask why marks were cut or how to improve…" required><button type="submit" class="btn primary small">Ask</button></form>';
+    document.body.append(bd,dr);
+    const close=()=>{bd.hidden=true;dr.hidden=true;};
+    bd.onclick=close;$('tutorCloseBtn').onclick=close;
+    $('tutorForm').onsubmit=async e=>{
+      e.preventDefault();
+      if(!tutorQ)return;
+      const inp=$('tutorInput'), text=inp.value.trim();if(!text)return;
+      inp.value='';
+      await sendTutorMessage(text);
+    };
+  }
+  function renderTutorMsgs(){
+    const box=$('tutorMsgs');if(!box)return;
+    box.innerHTML=tutorMsgs.map(m=>'<div class="tutor-msg '+(m.role==='user'?'user':'ai')+'">'+esc(m.text)+'</div>').join('');
+    box.scrollTop=box.scrollHeight;
+  }
+  async function sendTutorMessage(text){
+    tutorMsgs.push({role:'user',text});
+    tutorMsgs.push({role:'ai',text:'Thinking…'});
+    renderTutorMsgs();
+    try{
+      const context='Question Q'+tutorQ.id+' ('+tutorQ.subject+' - '+tutorQ.chapter+', '+tutorQ.score+'/'+tutorQ.max+' marks): '+tutorQ.prompt+'\nStudent answer: '+tutorQ.given+'\nTeacher feedback: '+tutorQ.note+'\nModel answer: '+tutorQ.answer;
+      const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:context+'\n\nStudent doubt: '+text,language:lang,mode:'quick'})});
+      const body=await res.json();
+      tutorMsgs[tutorMsgs.length-1]={role:'ai',text:res.ok?(body.reply||'See the model answer above.'):(body.error||'Could not reach AI tutor.')};
+    }catch(err){
+      tutorMsgs[tutorMsgs.length-1]={role:'ai',text:'Error: '+err.message};
+    }
+    renderTutorMsgs();
+  }
+  function openTutorForQuestion(q){
+    ensureTutorDrawer();
+    tutorQ=q;
+    $('tutorTitle').textContent='AI Tutor · Q'+q.id;
+    $('tutorSub').textContent=q.subject+' · '+q.chapter+' ('+fmt(q.score)+'/'+q.max+')';
+    tutorMsgs=[{role:'ai',text:'Ask anything about Q'+q.id+'! For example: "Why did I lose marks here?" or "Explain this step-by-step in simple Hinglish."'}];
+    renderTutorMsgs();
+    $('tutorBackdrop').hidden=false;$('tutorDrawer').hidden=false;
+    $('tutorInput').focus();
+  }
+
   renderSummary();
   const params=new URLSearchParams(location.search);
   const startTab=params.get('tab')||'summary';

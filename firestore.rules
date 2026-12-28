@@ -1,0 +1,110 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Deny everything by default (zero-trust baseline).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Validation Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.matches('^[a-zA-Z0-9_-]{1,128}$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isValidDocKey(docId) {
+      return docId in ['profile', 'progress', 'flashcards', 'logs', 'chat', 'reports'];
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.matches('^[a-zA-Z0-9_-]{1,128}$')
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSyncDoc(data, userId, docId) {
+      return data.keys().hasAll(['ownerId', 'docKey', 'schemaVersion', 'payload', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'docKey', 'schemaVersion', 'payload', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.matches('^[a-zA-Z0-9_-]{1,128}$')
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.docKey is string
+        && isValidDocKey(data.docKey)
+        && data.docKey == docId
+        && data.schemaVersion is int
+        && data.schemaVersion >= 1
+        && data.schemaVersion <= 10
+        && data.payload is string
+        && data.payload.size() >= 2
+        && data.payload.size() <= 200000
+        && data.updatedAt == request.time;
+    }
+
+    function hasValidParentAccount(userId) {
+      let parentPath = /databases/$(database)/documents/users/$(userId);
+      return exists(parentPath)
+        && get(parentPath).data.ownerId == request.auth.uid;
+    }
+
+    // --- Private User Account (owner-only access; no email PII stored) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidUserAccount(request.resource.data, userId);
+
+      allow update: if isOwner(userId)
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        && isValidUserAccount(request.resource.data, userId);
+
+      allow delete: if isOwner(userId)
+        && resource.data.ownerId == request.auth.uid;
+
+      // --- Private Study Sync Slices (Master Gate verifies parent account ownership) ---
+      match /sync/{docId} {
+        allow get: if isOwner(userId)
+          && isValidDocKey(docId)
+          && hasValidParentAccount(userId);
+
+        allow list: if isOwner(userId)
+          && hasValidParentAccount(userId)
+          && request.query.limit != null
+          && request.query.limit <= 10;
+
+        allow create: if isOwner(userId)
+          && isValidDocKey(docId)
+          && hasValidParentAccount(userId)
+          && isValidSyncDoc(request.resource.data, userId, docId);
+
+        allow update: if isOwner(userId)
+          && isValidDocKey(docId)
+          && hasValidParentAccount(userId)
+          && resource.data.ownerId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schemaVersion', 'payload', 'updatedAt'])
+          && isValidSyncDoc(request.resource.data, userId, docId);
+
+        allow delete: if isOwner(userId)
+          && isValidDocKey(docId)
+          && hasValidParentAccount(userId)
+          && resource.data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

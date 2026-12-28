@@ -3,11 +3,16 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { PDFDocument } from 'pdf-lib';
 import { GoogleGenAI } from '@google/genai';
 import { buildAnnotatedReviewPdf } from './tools/pdfAnnotator.mjs';
+import { buildReportCardPdf, buildProgressReportPdf, buildCertificatePdf } from './tools/reportCardPdf.mjs';
+
+const execFileAsync = promisify(execFile);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,6 +20,7 @@ const distDir = path.join(__dirname, 'dist');
 const builtInReportsDir = path.join(__dirname, 'reports');
 const dataDir = path.join(__dirname, 'data');
 const userReportsDir = path.join(dataDir, 'reports');
+const overridesDir = path.join(dataDir, 'overrides');
 const uploadsDir = path.join(dataDir, 'uploads');
 
 // Ensure dist exists
@@ -22,6 +28,7 @@ if (!fs.existsSync(path.join(distDir, 'index.html'))) {
   execFileSync(process.execPath, [path.join(__dirname, 'build.cjs')], { stdio: 'inherit' });
 }
 fs.mkdirSync(userReportsDir, { recursive: true });
+fs.mkdirSync(overridesDir, { recursive: true });
 fs.mkdirSync(uploadsDir, { recursive: true });
 
 const app = express();
@@ -43,7 +50,63 @@ const EXT_FOR_MIME = {
 
 const VALID_REPORT_NUM = /^\d{1,4}$/;
 const MAX_FILE_BYTES = 50 * 1024 * 1024; // 50 MB per file
-const INLINE_SAFE_BYTES = 12 * 1024 * 1024; // Auto-compress files >12 MB before inline Gemini call
+const INLINE_SAFE_BYTES = 10 * 1024 * 1024; // Use Gemini Files API for files >10 MB (up to 50 MB)
+const UPLOAD_CHUNK_BYTES = 2 * 1024 * 1024; // 2 MB raw binary chunks (avoids proxy 32 MB limits & base64 bloat)
+const tempChunksRoot = path.join(os.tmpdir(), 'c10-chunk-uploads');
+fs.mkdirSync(tempChunksRoot, { recursive: true });
+const chunkUploads = new Map();
+const CHUNK_TTL_MS = 45 * 60 * 1000;
+
+function cleanupOldChunkUploads() {
+  const now = Date.now();
+  for (const [id, meta] of chunkUploads.entries()) {
+    if (now - meta.updatedAt > CHUNK_TTL_MS) {
+      fs.rmSync(meta.dir, { recursive: true, force: true });
+      chunkUploads.delete(id);
+    }
+  }
+}
+
+function assembleChunkUpload(uploadId, label) {
+  cleanupOldChunkUploads();
+  const meta = chunkUploads.get(String(uploadId || ''));
+  if (!meta) {
+    const err = new Error(`${label} upload expired or was not found. Please select the file and retry.`);
+    err.status = 400;
+    throw err;
+  }
+  const chunkFiles = fs.readdirSync(meta.dir)
+    .filter(f => /^part-\d+$/.test(f))
+    .sort((a, b) => Number(a.slice(5)) - Number(b.slice(5)));
+  if (!chunkFiles.length) {
+    const err = new Error(`${label} upload is empty. Please retry.`);
+    err.status = 400;
+    throw err;
+  }
+  const parts = chunkFiles.map(f => fs.readFileSync(path.join(meta.dir, f)));
+  const buffer = Buffer.concat(parts);
+  if (buffer.length > MAX_FILE_BYTES) {
+    const err = new Error(`${label} exceeds the 50 MB limit.`);
+    err.status = 400;
+    throw err;
+  }
+  return {
+    mimeType: meta.mimeType,
+    buffer,
+    name: meta.name,
+    uploadId: meta.uploadId,
+    dir: meta.dir,
+  };
+}
+
+function releaseChunkUpload(fileObj) {
+  if (!fileObj?.uploadId) return;
+  const meta = chunkUploads.get(fileObj.uploadId);
+  if (meta) {
+    fs.rmSync(meta.dir, { recursive: true, force: true });
+    chunkUploads.delete(fileObj.uploadId);
+  }
+}
 
 function getAiClient() {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -112,8 +175,19 @@ function summarizeReport(full, meta = {}) {
     reviewNote: full.reviewNote || '',
     documents: Array.isArray(full.documents) ? full.documents : [],
     annotationReview: full.annotationReview || null,
+    scoreHistory: Array.isArray(full.scoreHistory) ? full.scoreHistory : [],
     questions: qs,
   };
+}
+
+function readOverride(num) {
+  const p = path.resolve(overridesDir, `${num}.json`);
+  if (!p.startsWith(overridesDir + path.sep) || !fs.existsSync(p)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(p, 'utf8'));
+  } catch {
+    return null;
+  }
 }
 
 function loadBuiltInReports() {
@@ -132,7 +206,10 @@ function loadBuiltInReports() {
       const html = fs.readFileSync(path.join(builtInReportsDir, f), 'utf8');
       const full = extractReportJsonFromHtml(html);
       if (full) {
-        result.push(summarizeReport(full, { ...(manifestMap.get(num) || {}), source: 'builtin' }));
+        const ov = readOverride(num);
+        const merged = ov ? { ...full, ...ov, number: num } : full;
+        const meta = ov ? { source: 'builtin' } : { ...(manifestMap.get(num) || {}), source: 'builtin' };
+        result.push(summarizeReport(merged, meta));
       }
     }
   }
@@ -195,21 +272,28 @@ function validateUploadFile(file, label) {
 }
 
 /**
- * Keep the original upload intact for storage, while automatically compressing
- * oversized (>12 MB) PDFs or images so Gemini inline requests never fail on a 50 MB scan.
+ * Keep the original upload intact for storage, while safely compressing oversized (>10 MB)
+ * PDFs or images only if compression succeeds without losing pages or blanking content.
  */
 async function compressForGemini(buffer, mimeType, base64) {
   if (buffer.length <= INLINE_SAFE_BYTES) {
     return { mimeType, base64, compressed: false };
   }
   if (mimeType === 'application/pdf') {
+    let origPages = 0;
+    try {
+      const origPdf = await PDFDocument.load(buffer, { ignoreEncryption: true });
+      origPages = origPdf.getPageCount();
+    } catch {
+      origPages = 0;
+    }
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'c10-comp-'));
     try {
       const inPath = path.join(tmpDir, 'in.pdf');
       const outPath = path.join(tmpDir, 'out.pdf');
       fs.writeFileSync(inPath, buffer);
       for (const preset of ['/ebook', '/screen']) {
-        execFileSync(
+        await execFileAsync(
           'gs',
           [
             '-dSAFER',
@@ -224,10 +308,20 @@ async function compressForGemini(buffer, mimeType, base64) {
             `-sOutputFile=${outPath}`,
             inPath,
           ],
-          { stdio: 'pipe', timeout: 120000 }
+          { timeout: 120000 }
         );
         const outBuf = fs.readFileSync(outPath);
-        if (outBuf.length <= INLINE_SAFE_BYTES || preset === '/screen') {
+        // Guard against Ghostscript silently emitting a blank/tiny PDF when system fonts are missing
+        const minReasonable = Math.max(20 * 1024, Math.floor(buffer.length * 0.02));
+        let outPages = 0;
+        try {
+          const outPdf = await PDFDocument.load(outBuf, { ignoreEncryption: true });
+          outPages = outPdf.getPageCount();
+        } catch {
+          outPages = 0;
+        }
+        const pagesOk = origPages === 0 || outPages === origPages;
+        if (pagesOk && outBuf.length >= minReasonable && (outBuf.length <= INLINE_SAFE_BYTES || preset === '/screen')) {
           return { mimeType: 'application/pdf', base64: outBuf.toString('base64'), compressed: true, byteSize: outBuf.length };
         }
       }
@@ -249,7 +343,54 @@ async function compressForGemini(buffer, mimeType, base64) {
       console.warn('[compressForGemini] Image compression skipped:', err?.message);
     }
   }
-  return { mimeType, base64, compressed: false };
+  return { mimeType, base64: base64 || buffer.toString('base64'), compressed: false };
+}
+
+/**
+ * Prepare a PDF or image input block for Gemini Interactions API.
+ * Uses Gemini Files API for large (>10 MB) files up to 50 MB so scanned PDFs never get blanked or hit inline caps.
+ */
+async function prepareGeminiMediaBlock(ai, fileObj, displayLabel) {
+  const { buffer, mimeType, base64 } = fileObj;
+  const blockType = mimeType === 'application/pdf' ? 'document' : 'image';
+
+  if (buffer.length > INLINE_SAFE_BYTES && typeof ai.files?.upload === 'function') {
+    const ext = EXT_FOR_MIME[mimeType] || '.pdf';
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'c10-gfile-'));
+    const tmpPath = path.join(tmpDir, `upload${ext}`);
+    try {
+      fs.writeFileSync(tmpPath, buffer);
+      let uploaded = await ai.files.upload({
+        file: tmpPath,
+        config: { mimeType, displayName: displayLabel },
+      });
+      const start = Date.now();
+      while (uploaded?.state === 'PROCESSING' && Date.now() - start < 90000) {
+        await new Promise(r => setTimeout(r, 1500));
+        uploaded = await ai.files.get({ name: uploaded.name });
+      }
+      if (uploaded?.uri && uploaded?.state !== 'FAILED') {
+        return {
+          block: { type: blockType, mime_type: mimeType, uri: uploaded.uri },
+          uploadedName: uploaded.name,
+        };
+      }
+    } catch (err) {
+      console.warn(`[prepareGeminiMediaBlock] Files API upload fallback for ${displayLabel}:`, err?.message || err);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  }
+
+  const ready = await compressForGemini(buffer, mimeType, base64 || buffer.toString('base64'));
+  return {
+    block: {
+      type: ready.mimeType === 'application/pdf' ? 'document' : 'image',
+      mime_type: ready.mimeType,
+      data: ready.base64,
+    },
+    uploadedName: null,
+  };
 }
 
 function sanitizeQuestions(rawQuestions, defaultSubject) {
@@ -307,6 +448,194 @@ app.get('/api/reports/:number', (req, res) => {
   const found = loadAllReports().find(r => r.number === num);
   if (!found) return res.status(404).json({ error: 'Report not found.' });
   res.json({ report: found });
+});
+
+app.patch('/api/reports/:number', (req, res) => {
+  const num = String(req.params.number || '');
+  if (!VALID_REPORT_NUM.test(num)) {
+    return res.status(400).json({ error: 'Invalid report number.' });
+  }
+  const existing = loadAllReports().find(r => r.number === num);
+  if (!existing) return res.status(404).json({ error: 'Report not found.' });
+
+  try {
+    const prevScore = existing.score;
+    const allowedTags = new Set(['', 'Concept', 'Calculation', 'Incomplete', 'Blank part', 'Other']);
+    const incomingQs = Array.isArray(req.body?.questions) ? req.body.questions : null;
+    const editMap = new Map((incomingQs || []).map(q => [Number(q.id), q]));
+
+    const updatedQs = existing.questions.map(q => {
+      const patch = editMap.get(Number(q.id));
+      if (!patch) return q;
+      const max = Number(q.max) || 1;
+      const nextScore = patch.score !== undefined && Number.isFinite(Number(patch.score))
+        ? Math.min(max, Math.max(0, Number(Number(patch.score).toFixed(2))))
+        : q.score;
+      const nextTag = patch.tag !== undefined && allowedTags.has(String(patch.tag)) ? String(patch.tag) : q.tag;
+      return {
+        ...q,
+        score: nextScore,
+        waiver: patch.waiver !== undefined ? Boolean(patch.waiver) : Boolean(q.waiver),
+        tag: nextTag,
+        note: patch.note !== undefined ? String(patch.note).slice(0, 1500) : q.note,
+      };
+    });
+
+    const nextReviewNote = req.body?.reviewNote !== undefined
+      ? String(req.body.reviewNote).slice(0, 2000)
+      : existing.reviewNote;
+    const nextTitle = req.body?.title !== undefined && String(req.body.title).trim()
+      ? String(req.body.title).trim().slice(0, 140)
+      : existing.title;
+
+    const recomputed = summarizeReport(
+      {
+        ...existing,
+        title: nextTitle,
+        reviewNote: nextReviewNote,
+        questions: updatedQs,
+      },
+      { source: existing.source }
+    );
+
+    const historyEntry = {
+      at: new Date().toISOString(),
+      from: prevScore,
+      to: recomputed.score,
+      max: recomputed.maximum,
+      reason: String(req.body?.reason || 'Manual marks/notes edit').slice(0, 140),
+    };
+    const nextHistory = [historyEntry, ...(existing.scoreHistory || [])].slice(0, 30);
+    recomputed.scoreHistory = nextHistory;
+
+    if (existing.source === 'builtin') {
+      fs.writeFileSync(path.join(overridesDir, `${num}.json`), JSON.stringify(recomputed, null, 2));
+    } else {
+      fs.writeFileSync(path.join(userReportsDir, `${num}.json`), JSON.stringify(recomputed, null, 2));
+    }
+    res.json({ report: recomputed });
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Could not update report.' });
+  }
+});
+
+app.get('/api/reports/:number/report-card.pdf', async (req, res) => {
+  const num = String(req.params.number || '');
+  if (!VALID_REPORT_NUM.test(num)) {
+    return res.status(400).json({ error: 'Invalid report number.' });
+  }
+  const found = loadAllReports().find(r => r.number === num);
+  if (!found) return res.status(404).json({ error: 'Report not found.' });
+  try {
+    const pdfBuf = await buildReportCardPdf(found);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="paper-${num}-report-card.pdf"`);
+    res.send(pdfBuf);
+  } catch (err) {
+    console.error('[report-card.pdf]', err?.message);
+    res.status(500).json({ error: 'Could not generate report card PDF.' });
+  }
+});
+
+app.get('/api/progress-report.pdf', async (req, res) => {
+  try {
+    const reports = loadAllReports();
+    const targetPct = Math.min(100, Math.max(40, Number(req.query?.target) || 85));
+    const pdfBuf = await buildProgressReportPdf(reports, targetPct);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline; filename="class-10-progress-report.pdf"');
+    res.send(pdfBuf);
+  } catch (err) {
+    console.error('[progress-report.pdf]', err?.message);
+    res.status(500).json({ error: 'Could not generate progress report PDF.' });
+  }
+});
+
+function resolveAnswerSheetFile(report) {
+  const docDir = path.resolve(uploadsDir, report.number);
+  if (fs.existsSync(docDir)) {
+    const files = fs.readdirSync(docDir);
+    const match = files.find(f => /^answer-sheet\.(pdf|png|jpg|jpeg|webp)$/i.test(f));
+    if (match) {
+      const full = path.join(docDir, match);
+      const ext = path.extname(match).toLowerCase();
+      const mime = ext === '.pdf' ? 'application/pdf' : ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+      return { path: full, mimeType: mime, outPath: path.join(docDir, 'annotated-handwritten-review.pdf'), url: `/api/reports/${report.number}/document/annotated-handwritten-review.pdf` };
+    }
+  }
+  // Check built-in document paths
+  for (const d of report.documents || []) {
+    const u = String(d.url || '').replace(/^\.?\/?/, '');
+    if (/handwritten-answer-sheet\.pdf$/i.test(u)) {
+      const full = path.resolve(__dirname, u);
+      if (full.startsWith(__dirname + path.sep) && fs.existsSync(full)) {
+        const outDir = path.resolve(uploadsDir, report.number);
+        fs.mkdirSync(outDir, { recursive: true });
+        return {
+          path: full,
+          mimeType: 'application/pdf',
+          outPath: path.join(outDir, 'annotated-handwritten-review.pdf'),
+          url: `/api/reports/${report.number}/document/annotated-handwritten-review.pdf`,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+app.post('/api/reports/:number/regenerate-pdf', async (req, res) => {
+  const num = String(req.params.number || '');
+  if (!VALID_REPORT_NUM.test(num)) return res.status(400).json({ error: 'Invalid report number.' });
+  const found = loadAllReports().find(r => r.number === num);
+  if (!found) return res.status(404).json({ error: 'Report not found.' });
+  const src = resolveAnswerSheetFile(found);
+  if (!src) {
+    return res.status(400).json({ error: 'No original answer sheet file was found for this report.' });
+  }
+  const feedbackLang = ['en', 'hi', 'hinglish'].includes(req.body?.feedbackLanguage) ? req.body.feedbackLanguage : 'en';
+  const jobId = crypto.randomUUID();
+  gradingJobs.set(jobId, { jobId, status: 'running', stage: 'Preparing updated red-pen PDF…', progress: 20, createdAt: Date.now(), updatedAt: Date.now() });
+
+  setImmediate(async () => {
+    try {
+      const ai = getAiClient();
+      const buf = fs.readFileSync(src.path);
+      const pdfRes = await buildAnnotatedReviewPdf({
+        ai,
+        answerBuffer: buf,
+        answerMimeType: src.mimeType,
+        outputPath: src.outPath,
+        title: found.title,
+        scoreLabel: `${found.score}/${found.maximum}`,
+        questions: found.questions,
+        fallbackPages: found.annotationReview?.pages || [],
+        feedbackLang,
+        onProgress: (stage, progress) => updateJob(jobId, { stage, progress }),
+      });
+      const docs = (found.documents || []).filter(d => !/annotated handwritten review/i.test(d.name));
+      docs.unshift({ name: 'Annotated handwritten review (red-pen PDF)', url: src.url });
+      const updated = {
+        ...found,
+        documents: docs,
+        annotationReview: { url: src.url, pages: pdfRes.reviewPages },
+        scoreHistory: [
+          { at: new Date().toISOString(), from: found.score, to: found.score, max: found.maximum, reason: 'Regenerated red-pen annotated PDF' },
+          ...(found.scoreHistory || []),
+        ].slice(0, 30),
+      };
+      if (found.source === 'builtin') {
+        fs.writeFileSync(path.join(overridesDir, `${num}.json`), JSON.stringify(updated, null, 2));
+      } else {
+        fs.writeFileSync(path.join(userReportsDir, `${num}.json`), JSON.stringify(updated, null, 2));
+      }
+      updateJob(jobId, { status: 'done', stage: 'Updated red-pen PDF ready!', progress: 100, report: updated, annotatedPdfUrl: src.url });
+    } catch (err) {
+      const { message } = parseGeminiError(err, 'Failed to regenerate annotated PDF.');
+      updateJob(jobId, { status: 'error', stage: 'Failed', progress: 0, error: message });
+    }
+  });
+
+  res.status(202).json({ jobId, status: 'running', stage: 'Preparing updated red-pen PDF…', progress: 20 });
 });
 
 app.get('/api/reports/:number/document/:file', (req, res) => {
@@ -542,20 +871,15 @@ async function runCheckPaperJob({
     };
 
     if (questionPaper.buffer.length > INLINE_SAFE_BYTES || answerSheet.buffer.length > INLINE_SAFE_BYTES) {
-      updateJob(jobId, { stage: 'Optimizing large PDF(s) for AI grading…', progress: 26 });
+      updateJob(jobId, { stage: 'Uploading large PDF(s) to Gemini Files API…', progress: 24 });
     }
-    const [qReady, aReady] = await Promise.all([
-      compressForGemini(questionPaper.buffer, questionPaper.mimeType, questionPaper.base64),
-      compressForGemini(answerSheet.buffer, answerSheet.mimeType, answerSheet.base64),
+    const [qPrepared, aPrepared] = await Promise.all([
+      prepareGeminiMediaBlock(ai, questionPaper, 'question-paper'),
+      prepareGeminiMediaBlock(ai, answerSheet, 'answer-sheet'),
     ]);
-
-    const qBlock = qReady.mimeType === 'application/pdf'
-      ? { type: 'document', mime_type: 'application/pdf', data: qReady.base64 }
-      : { type: 'image', mime_type: qReady.mimeType, data: qReady.base64 };
-
-    const aBlock = aReady.mimeType === 'application/pdf'
-      ? { type: 'document', mime_type: 'application/pdf', data: aReady.base64 }
-      : { type: 'image', mime_type: aReady.mimeType, data: aReady.base64 };
+    const qBlock = qPrepared.block;
+    const aBlock = aPrepared.block;
+    const uploadedGeminiFiles = [qPrepared.uploadedName, aPrepared.uploadedName].filter(Boolean);
 
     const promptParts = [
       'Document 1 below is the Question Paper (it may optionally include a solution key for reference — rely on Document 2 for the student\'s actual answers). Document 2 below is the Student Handwritten Answer Sheet.',
@@ -569,35 +893,41 @@ async function runCheckPaperJob({
 
     let parsed;
     let lastParseErr;
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
-        system_instruction: systemInstruction,
-        input: [
-          { type: 'text', text: promptParts },
-          { type: 'text', text: '--- DOCUMENT 1: QUESTION PAPER ---' },
-          qBlock,
-          { type: 'text', text: '--- DOCUMENT 2: STUDENT ANSWER SHEET ---' },
-          aBlock,
-        ],
-        store: false,
-        generation_config: {
-          thinking_level: 'low',
-        },
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema,
-        },
-      });
-      try {
-        parsed = extractJsonObject(interaction.output_text);
-        break;
-      } catch (parseErr) {
-        lastParseErr = parseErr;
-        if (attempt === 1) {
-          updateJob(jobId, { stage: 'Retrying grading for clean JSON output…', progress: 48 });
+    try {
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        const interaction = await ai.interactions.create({
+          model: 'gemini-helium',
+          system_instruction: systemInstruction,
+          input: [
+            { type: 'text', text: promptParts },
+            { type: 'text', text: '--- DOCUMENT 1: QUESTION PAPER ---' },
+            qBlock,
+            { type: 'text', text: '--- DOCUMENT 2: STUDENT ANSWER SHEET ---' },
+            aBlock,
+          ],
+          store: false,
+          generation_config: {
+            thinking_level: 'low',
+          },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema,
+          },
+        });
+        try {
+          parsed = extractJsonObject(interaction.output_text);
+          break;
+        } catch (parseErr) {
+          lastParseErr = parseErr;
+          if (attempt === 1) {
+            updateJob(jobId, { stage: 'Retrying grading for clean JSON output…', progress: 48 });
+          }
         }
+      }
+    } finally {
+      for (const fname of uploadedGeminiFiles) {
+        ai.files.delete({ name: fname }).catch(() => {});
       }
     }
     if (!parsed) throw lastParseErr || new Error('Could not parse AI grading output.');
@@ -706,14 +1036,81 @@ async function runCheckPaperJob({
       progress: 0,
       error: message,
     });
+  } finally {
+    releaseChunkUpload(questionPaper);
+    releaseChunkUpload(answerSheet);
   }
 }
+
+// --- Chunked Binary Uploads (2 MB chunks -> eliminates proxy 32 MB / 502 / base64 bloat limits up to 50 MB/file) ---
+app.post('/api/uploads/init', (req, res) => {
+  cleanupOldChunkUploads();
+  const name = String(req.body?.name || 'document.pdf').slice(0, 120);
+  const mimeType = String(req.body?.mimeType || 'application/pdf').toLowerCase();
+  const size = Number(req.body?.size) || 0;
+  if (!ALLOWED_MIME.has(mimeType)) {
+    return res.status(400).json({ error: 'Only PDF, PNG, JPEG, or WebP files are allowed.' });
+  }
+  if (size <= 0 || size > MAX_FILE_BYTES) {
+    return res.status(400).json({ error: 'File must be between 1 byte and 50 MB.' });
+  }
+  const uploadId = crypto.randomUUID();
+  const dir = path.join(tempChunksRoot, uploadId);
+  fs.mkdirSync(dir, { recursive: true });
+  chunkUploads.set(uploadId, {
+    uploadId,
+    dir,
+    name,
+    mimeType,
+    expectedSize: size,
+    receivedBytes: 0,
+    chunks: new Set(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  });
+  return res.status(201).json({ uploadId, chunkSize: UPLOAD_CHUNK_BYTES });
+});
+
+app.post(
+  '/api/uploads/:uploadId/chunk',
+  express.raw({ type: ['application/octet-stream', 'application/pdf', 'image/*'], limit: '5mb' }),
+  (req, res) => {
+    cleanupOldChunkUploads();
+    const uploadId = String(req.params.uploadId || '');
+    const meta = chunkUploads.get(uploadId);
+    if (!meta) {
+      return res.status(404).json({ error: 'Upload session expired. Please retry.' });
+    }
+    const index = Number(req.query.index);
+    if (!Number.isInteger(index) || index < 0 || index > 500) {
+      return res.status(400).json({ error: 'Invalid chunk index.' });
+    }
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      return res.status(400).json({ error: 'Empty chunk received.' });
+    }
+    const partPath = path.join(meta.dir, `part-${index}`);
+    const prevSize = fs.existsSync(partPath) ? fs.statSync(partPath).size : 0;
+    const nextTotal = meta.receivedBytes - prevSize + req.body.length;
+    if (nextTotal > MAX_FILE_BYTES) {
+      return res.status(413).json({ error: 'Uploaded file exceeds the 50 MB limit.' });
+    }
+    fs.writeFileSync(partPath, req.body);
+    meta.receivedBytes = nextTotal;
+    meta.chunks.add(index);
+    meta.updatedAt = Date.now();
+    return res.json({ ok: true, index, receivedBytes: meta.receivedBytes });
+  }
+);
 
 app.post('/api/check-paper', (req, res) => {
   cleanupOldJobs();
   try {
-    const questionPaper = validateUploadFile(req.body?.questionPaper, 'Question paper');
-    const answerSheet = validateUploadFile(req.body?.answerSheet, 'Answer sheet');
+    const questionPaper = req.body?.questionPaperUploadId
+      ? assembleChunkUpload(req.body.questionPaperUploadId, 'Question paper')
+      : validateUploadFile(req.body?.questionPaper, 'Question paper');
+    const answerSheet = req.body?.answerSheetUploadId
+      ? assembleChunkUpload(req.body.answerSheetUploadId, 'Answer sheet')
+      : validateUploadFile(req.body?.answerSheet, 'Answer sheet');
     const customTitle = String(req.body?.title || '').trim().slice(0, 140);
     const subjectHint = String(req.body?.subject || '').trim().slice(0, 80);
     const scopeHint = String(req.body?.scope || 'Full syllabus').trim().slice(0, 100);
@@ -1081,6 +1478,240 @@ app.post('/api/web-research', async (req, res) => {
   } catch (err) {
     sendGeminiError(res, err, 'Web research failed.');
   }
+});
+
+// --- AI Weak-Chapter Practice Paper Generator (free-tier gemini-helium) ---
+app.post('/api/generate-practice-paper', async (req, res) => {
+  try {
+    const subject = String(req.body?.subject || 'Science').trim().slice(0, 60);
+    const totalMarks = [20, 40, 80].includes(Number(req.body?.totalMarks)) ? Number(req.body.totalMarks) : 40;
+    const chapters = Array.isArray(req.body?.chapters)
+      ? req.body.chapters.map(c => String(c).trim()).filter(Boolean).slice(0, 12)
+      : [];
+    const difficulty = ['easy', 'board', 'challenge'].includes(req.body?.difficulty) ? req.body.difficulty : 'board';
+    const lang = ['en', 'hi', 'hinglish'].includes(req.body?.language) ? req.body.language : 'en';
+
+    const langRule = lang === 'hi'
+      ? 'Write the paper and marking scheme in crisp Hindi (Devanagari) for Hindi subjects or bilingual clarity where needed.'
+      : lang === 'hinglish'
+        ? 'Write explanations and tips in friendly Hinglish, keeping formal exam questions clear.'
+        : 'Write in crisp CBSE Class 10 Board Exam English (keep Devanagari for Hindi subject questions).';
+
+    const prompt = [
+      `Generate a realistic CBSE Class 10 ${subject} Practice Question Paper worth EXACTLY ${totalMarks} marks.`,
+      chapters.length ? `Target these weak chapters specifically: ${chapters.join(', ')}.` : 'Cover a balanced mix of important Class 10 board chapters.',
+      `Difficulty level: ${difficulty === 'easy' ? 'Concept-building (easier)' : difficulty === 'challenge' ? 'HOTS & Competency Challenge' : 'Standard CBSE Board Exam level'}.`,
+      'Structure cleanly into sections (MCQs 1 mark, Short Answer 2–3 marks, Long/Case-study 4–5 marks) so marks add up exactly to the total.',
+      langRule,
+      'Return valid JSON matching the schema including a complete marking-scheme answer for every question.',
+    ].join('\n');
+
+    const schema = {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        subject: { type: 'string' },
+        totalMarks: { type: 'number' },
+        durationMinutes: { type: 'integer' },
+        instructions: { type: 'array', items: { type: 'string' } },
+        sections: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              questions: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    num: { type: 'string' },
+                    marks: { type: 'number' },
+                    chapter: { type: 'string' },
+                    prompt: { type: 'string' },
+                    options: { type: 'array', items: { type: 'string' } },
+                    answer: { type: 'string' },
+                  },
+                  required: ['num', 'marks', 'chapter', 'prompt', 'answer'],
+                },
+              },
+            },
+            required: ['name', 'questions'],
+          },
+        },
+      },
+      required: ['title', 'subject', 'totalMarks', 'durationMinutes', 'instructions', 'sections'],
+    };
+
+    const ai = getAiClient();
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      input: prompt,
+      store: false,
+      generation_config: { thinking_level: 'low' },
+      response_format: { type: 'text', mime_type: 'application/json', schema },
+    });
+    const paper = extractJsonObject(interaction.output_text);
+    res.json({ paper });
+  } catch (err) {
+    sendGeminiError(res, err, 'Could not generate practice paper.');
+  }
+});
+
+// --- AI Formula & Key-Term Flashcard Generator (free-tier gemini-helium) ---
+app.post('/api/generate-flashcards', async (req, res) => {
+  try {
+    const subject = String(req.body?.subject || 'Science').trim().slice(0, 60);
+    const chapter = String(req.body?.chapter || '').trim().slice(0, 80);
+    const count = Math.min(16, Math.max(4, Number(req.body?.count) || 8));
+    const lang = ['en', 'hi', 'hinglish'].includes(req.body?.language) ? req.body.language : 'en';
+
+    const prompt = [
+      `Create ${count} high-yield CBSE Class 10 revision flashcards for ${subject}${chapter ? ` — Chapter: ${chapter}` : ''}.`,
+      'Focus on formulas, definitions, key reactions, dates, grammar rules, or common board exam traps.',
+      lang === 'hi' ? 'Write in crisp Devanagari Hindi.' : lang === 'hinglish' ? 'Write concise Hinglish explanations.' : 'Write concise English (use Devanagari for Hindi subjects).',
+    ].join('\n');
+
+    const schema = {
+      type: 'object',
+      properties: {
+        cards: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              subject: { type: 'string' },
+              chapter: { type: 'string' },
+              front: { type: 'string', description: 'Short question, formula name, or term' },
+              back: { type: 'string', description: 'Crisp answer, formula, or memory tip' },
+            },
+            required: ['subject', 'chapter', 'front', 'back'],
+          },
+        },
+      },
+      required: ['cards'],
+    };
+
+    const ai = getAiClient();
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      input: prompt,
+      store: false,
+      generation_config: { thinking_level: 'low' },
+      response_format: { type: 'text', mime_type: 'application/json', schema },
+    });
+    const out = extractJsonObject(interaction.output_text);
+    res.json({ cards: Array.isArray(out.cards) ? out.cards : [] });
+  } catch (err) {
+    sendGeminiError(res, err, 'Could not generate flashcards.');
+  }
+});
+
+// --- Shareable Read-Only Parent/Teacher Report Links ---
+const sharesFile = path.join(dataDir, 'shares.json');
+function readShares() {
+  try {
+    return fs.existsSync(sharesFile) ? JSON.parse(fs.readFileSync(sharesFile, 'utf8')) : {};
+  } catch {
+    return {};
+  }
+}
+function writeShares(obj) {
+  fs.writeFileSync(sharesFile, JSON.stringify(obj, null, 2));
+}
+
+app.post('/api/reports/:number/share', (req, res) => {
+  const num = String(req.params.number || '');
+  if (!VALID_REPORT_NUM.test(num)) return res.status(400).json({ error: 'Invalid report number.' });
+  const report = loadAllReports().find(r => r.number === num);
+  if (!report) return res.status(404).json({ error: 'Report not found.' });
+  const shares = readShares();
+  const existing = Object.entries(shares).find(([, v]) => v?.number === num);
+  const token = existing ? existing[0] : crypto.randomBytes(12).toString('base64url');
+  if (!existing) {
+    shares[token] = { number: num, createdAt: new Date().toISOString() };
+    writeShares(shares);
+  }
+  return res.json({ token, shareUrl: `/report.html?share=${encodeURIComponent(token)}` });
+});
+
+app.get('/api/shared/:token', (req, res) => {
+  const token = String(req.params.token || '');
+  if (!/^[a-zA-Z0-9_-]{12,48}$/.test(token)) return res.status(400).json({ error: 'Invalid share link.' });
+  const shares = readShares();
+  const entry = shares[token];
+  if (!entry?.number) return res.status(404).json({ error: 'This share link does not exist or has expired.' });
+  const report = loadAllReports().find(r => r.number === entry.number);
+  if (!report) return res.status(404).json({ error: 'Shared report was removed.' });
+  return res.json({ report: { ...report, readOnlyShare: true } });
+});
+
+// --- Bilingual Hindi/English Marking Scheme Side-by-Side Helper (free-tier gemini-helium) ---
+app.post('/api/translate-solution', async (req, res) => {
+  try {
+    const promptText = String(req.body?.prompt || '').trim().slice(0, 1200);
+    const answerText = String(req.body?.answer || '').trim().slice(0, 3000);
+    const noteText = String(req.body?.note || '').trim().slice(0, 1200);
+    if (!answerText && !promptText) return res.status(400).json({ error: 'Question or solution text is required.' });
+    const ai = getAiClient();
+    const schema = {
+      type: 'object',
+      properties: {
+        english: { type: 'string', description: 'Crisp step-wise CBSE marking scheme points in clear English' },
+        hindi: { type: 'string', description: 'Same step-wise marking scheme points in natural Devanagari Hindi' },
+        tip: { type: 'string', description: 'One concise board exam scoring tip (bilingual or English)' },
+      },
+      required: ['english', 'hindi', 'tip'],
+    };
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      input: [
+        'Convert this Class 10 board exam question solution into a clear side-by-side bilingual marking scheme (English + Devanagari Hindi). Keep formulas, symbols, and marks points crystal clear.',
+        promptText ? `Question: ${promptText}` : '',
+        answerText ? `Model Answer: ${answerText}` : '',
+        noteText ? `Teacher Feedback: ${noteText}` : '',
+      ].filter(Boolean).join('\n'),
+      store: false,
+      generation_config: { thinking_level: 'low' },
+      response_format: { type: 'text', mime_type: 'application/json', schema },
+    });
+    const out = extractJsonObject(interaction.output_text);
+    return res.json({ english: out.english || answerText, hindi: out.hindi || '', tip: out.tip || '' });
+  } catch (err) {
+    return sendGeminiError(res, err, 'Could not generate bilingual marking scheme.');
+  }
+});
+
+// --- Printable Weekly Mastery Achievement Certificate PDF ---
+app.get('/api/certificate.pdf', async (req, res) => {
+  try {
+    const reports = loadAllReports();
+    const totalScore = reports.reduce((a, r) => a + (Number(r.score) || 0), 0);
+    const totalMax = reports.reduce((a, r) => a + (Number(r.maximum) || 0), 0);
+    const avgPct = totalMax ? (100 * totalScore) / totalMax : 0;
+    const studentName = String(req.query.name || 'Class 10 Scholar').trim().slice(0, 60);
+    const streak = Math.max(0, Math.min(999, Number(req.query.streak) || 0));
+    const badges = String(req.query.badges || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 6);
+    const pdfBuf = await buildCertificatePdf({
+      studentName,
+      streak,
+      totalPapers: reports.length,
+      avgPct,
+      badges,
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline; filename="class10-mastery-certificate.pdf"');
+    return res.send(pdfBuf);
+  } catch (err) {
+    return res.status(500).json({ error: err?.message || 'Could not generate certificate PDF.' });
+  }
+});
+
+// Serve public Firebase web client configuration (non-secret client identifiers)
+app.get('/firebase-applet-config.json', (req, res) => {
+  const cfgPath = path.join(__dirname, 'firebase-applet-config.json');
+  if (!fs.existsSync(cfgPath)) return res.status(404).json({ error: 'Firebase config not found.' });
+  return res.sendFile(cfgPath);
 });
 
 // Serve static built site from dist

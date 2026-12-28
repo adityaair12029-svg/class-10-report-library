@@ -1,0 +1,74 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "User Account",
+      "description": "Private owner record for a signed-in student used for cross-device cloud sync.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the signed-in sync card.",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account record was last updated."
+        }
+      },
+      "required": ["ownerId", "displayName", "updatedAt"]
+    },
+    "UserSyncDoc": {
+      "title": "User Cloud Sync Document",
+      "description": "Bounded JSON slice of study workspace data synced across devices for one user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+        },
+        "docKey": {
+          "type": "string",
+          "description": "Fixed sync slice key matching the document ID.",
+          "enum": ["profile", "progress", "flashcards", "logs", "chat", "reports"]
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Sync payload schema version (currently 1)."
+        },
+        "payload": {
+          "type": "string",
+          "description": "Serialized JSON string for this study slice (strictly bounded below 1 MiB).",
+          "minLength": 2,
+          "maxLength": 200000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest sync write."
+        }
+      },
+      "required": ["ownerId", "docKey", "schemaVersion", "payload", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserAccount" },
+      "description": "Private parent profile document owned strictly by the matching Firebase Auth UID."
+    },
+    "/users/{userId}/sync/{docId}": {
+      "schema": { "$ref": "UserSyncDoc" },
+      "description": "Private per-user study sync slices (profile, progress, flashcards, logs, chat)."
+    }
+  }
+}

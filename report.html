@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#008dc4">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="C10 Reports">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Class 10 Report Viewer</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')}catch(e){}</script>
 <link rel="stylesheet" href="./assets/report.css">
@@ -13,6 +21,7 @@
 <div class="compact" id="compact" hidden></div>
 <nav id="nav" aria-label="Report sections"></nav>
 <main>
+<div id="shareBanner" class="notice" hidden style="margin-bottom:14px">Read-only shared view — editing is disabled on this link.</div>
 <section id="summary"><div id="summaryContent"><div class="card"><p class="muted-note">Loading report data…</p></div></div></section>
 <section id="subjects" hidden><div id="subjectContent"></div></section>
 <section id="compare" hidden><div id="compareContent"></div></section>
@@ -26,7 +35,9 @@
 <script id="report-data" type="application/json">{}</script>
 <script>
 (async () => {
-  const num = new URLSearchParams(location.search).get('paper');
+  const sp = new URLSearchParams(location.search);
+  const num = sp.get('paper');
+  const shareToken = sp.get('share');
   const showError = msg => {
     document.getElementById('paperTitle').textContent = 'Report unavailable';
     document.getElementById('summaryContent').innerHTML =
@@ -34,16 +45,24 @@
       String(msg).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) +
       '</p><a class="btn primary" href="./index.html">← Back to library</a></div>';
   };
-  if (!num || !/^\d{1,4}$/.test(num)) {
-    return showError('Invalid or missing paper number.');
+  let endpoint = null;
+  if (shareToken && /^[a-zA-Z0-9_-]{12,48}$/.test(shareToken)) {
+    endpoint = '/api/shared/' + encodeURIComponent(shareToken);
+  } else if (num && /^\d{1,4}$/.test(num)) {
+    endpoint = '/api/reports/' + encodeURIComponent(num);
+  } else {
+    return showError('Invalid or missing paper number or share link.');
   }
   try {
-    const res = await fetch('/api/reports/' + encodeURIComponent(num));
-    if (!res.ok) throw new Error('Report ' + num + ' was not found.');
+    const res = await fetch(endpoint);
+    if (!res.ok) throw new Error(shareToken ? 'This share link is invalid or expired.' : 'Report ' + num + ' was not found.');
     const payload = await res.json();
     const report = payload.report;
     if (!report || !Array.isArray(report.questions) || !report.questions.length) {
       throw new Error('This report has no question data.');
+    }
+    if (report.readOnlyShare) {
+      document.getElementById('shareBanner').hidden = false;
     }
     document.title = report.title + ' · Report';
     document.getElementById('report-data').textContent = JSON.stringify(report);

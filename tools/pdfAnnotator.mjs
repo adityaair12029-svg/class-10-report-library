@@ -1,9 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import sharp from 'sharp';
 import { PDFDocument } from 'pdf-lib';
+
+const execFileAsync = promisify(execFile);
 
 const RED = '#c0282d';
 const RED_SOFT = '#e6b1b1';
@@ -55,7 +58,7 @@ export async function renderAnswerSheetPages(buffer, mimeType) {
       const srcPath = path.join(tmpDir, 'input.pdf');
       const outPattern = path.join(tmpDir, 'page-%03d.png');
       fs.writeFileSync(srcPath, buffer);
-      execFileSync(
+      await execFileAsync(
         'gs',
         [
           '-dSAFER',
@@ -70,7 +73,7 @@ export async function renderAnswerSheetPages(buffer, mimeType) {
           `-sOutputFile=${outPattern}`,
           srcPath,
         ],
-        { stdio: 'pipe', timeout: 120000 }
+        { timeout: 120000 }
       );
       const files = fs
         .readdirSync(tmpDir)
@@ -309,14 +312,15 @@ async function locateAnnotationsForPage({ ai, pageObj, totalPages, questionsSumm
 
   const prompt = [
     `This is Page ${pageObj.page} of ${totalPages} of a Class 10 student's handwritten answer sheet.`,
-    'Locate exact bounding boxes and points in normalized 0..1000 coordinates (0=top/left, 1000=bottom/right) so a red-pen teacher overlay can be drawn directly on the scan.',
-    'Rules:',
-    '- Put a circle tightly around every WRONG answer, wrong formula, wrong MCQ option, or misspelled word on this page. Set kind="spelling" for spelling errors (and include the corrected spelling in label), kind="wrong" for wrong answers/formulas.',
-    '- Put a wavy underline under incomplete keywords or secondary spelling mistakes.',
-    '- Put red ticks (with short mark like "1/1" or "2/2") to the right of correct answers/lines.',
-    '- Put red crosses next to completely wrong answers/MCQs.',
-    '- Put grace "G" only for exempted/waived questions.',
-    '- Keep circles tight around the actual handwritten text — do NOT circle huge blank regions or entire pages.',
+    'Locate exact, TIGHT bounding boxes and points in normalized 0..1000 coordinates (0=top/left, 1000=bottom/right) so a red-pen teacher overlay can be drawn directly over the student\'s handwriting.',
+    'Precision rules:',
+    '- Circle ONLY the specific wrong word, wrong formula, wrong MCQ letter, or single misspelled word tightly (height usually 25–65 units for one line, never wrap unrelated lines or blank margins).',
+    '- For spelling mistakes set kind="spelling" and put the corrected spelling in label (max 24 chars, e.g. "respiration").',
+    '- For wrong concepts/values/MCQ choices set kind="wrong" and put a brief fix label (max 26 chars, e.g. "Tt, not TT" or "Option B").',
+    '- Place wavy red underlines tightly directly beneath weak/incomplete handwritten lines or secondary spelling errors (y = bottom baseline of that line).',
+    '- Place red ticks (with short mark like "1/1", "2/2") just to the RIGHT of each correct answer/line.',
+    '- Place red crosses just to the RIGHT of clearly wrong answers or MCQs.',
+    '- Place grace "G" ONLY for explicitly exempted/waived questions.',
     '- In "notes", list ONLY the questions actually visible on THIS page (plus one "Spelling" entry if spelling mistakes exist on this page). Keep each note concise (max 22 words).',
     langRule,
     '',
@@ -553,7 +557,7 @@ async function renderAnnotatedPageJpeg({ pageObj, totalPages, title, scoreLabel,
 
   const finalJpeg = await sharp(Buffer.from(chromeSvg))
     .composite([{ input: annotatedScan, top: TOP_BAR, left: PAD_LEFT }])
-    .jpeg({ quality: 88, mozjpeg: true })
+    .jpeg({ quality: 90, mozjpeg: true })
     .toBuffer();
 
   return {
