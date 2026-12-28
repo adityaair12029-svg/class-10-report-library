@@ -68,12 +68,22 @@ section[hidden]{display:none!important}
 [data-theme="dark"] .eyebrow,[data-theme="dark"] .hero p{color:#9fc8e0}
 .hero h1{font-size:clamp(28px,4.6vw,44px);line-height:1.12;letter-spacing:-.045em;margin:6px 0}
 .hero p{max-width:650px;margin:0;color:#376078}
-.hero-ring{position:relative;flex:0 0 116px;width:116px;height:116px;animation:heroRingIn .6s cubic-bezier(.22,1,.36,1) both}
-.hero-ring-arc{transition:stroke-dashoffset 1s cubic-bezier(.22,1,.36,1)}
-.hero-ring-label{animation:heroRingText .5s ease .18s both}
-@keyframes heroRingIn{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:scale(1)}}
+.hero-ring{position:relative;flex:0 0 116px;width:116px;height:116px;transform-origin:center;animation:heroRingIn .72s cubic-bezier(.16,1,.3,1) both;filter:drop-shadow(0 6px 18px #008dc424)}
+[data-theme="dark"] .hero-ring{filter:drop-shadow(0 6px 20px #38bdf82e)}
+.hero-ring-halo{transform-origin:60px 60px;animation:heroRingHalo 1.15s cubic-bezier(.22,1,.36,1) .1s both;pointer-events:none}
+.hero-ring-track{transform-origin:60px 60px;animation:heroRingTrack .55s cubic-bezier(.22,1,.36,1) both}
+.hero-ring-arc{transition:stroke-dashoffset 1s cubic-bezier(.22,1,.36,1);filter:drop-shadow(0 0 6px #008dc440)}
+.hero-ring-arc.is-entering{animation:heroRingSweep 1.15s cubic-bezier(.16,1,.3,1) .12s both}
+[data-theme="dark"] .hero-ring-arc{filter:drop-shadow(0 0 7px #38bdf855)}
+.hero-ring-value{transform-origin:60px 56px;animation:heroRingValue .58s cubic-bezier(.16,1,.3,1) .28s both}
+.hero-ring-sub{animation:heroRingText .48s ease .42s both}
+@keyframes heroRingIn{0%{opacity:0;transform:scale(.82) rotate(-14deg)}65%{opacity:1;transform:scale(1.03) rotate(0deg)}100%{opacity:1;transform:scale(1) rotate(0deg)}}
+@keyframes heroRingTrack{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+@keyframes heroRingHalo{0%{opacity:0;transform:scale(.86)}40%{opacity:.55}100%{opacity:0;transform:scale(1.18)}}
+@keyframes heroRingSweep{from{stroke-dashoffset:301.593}to{stroke-dashoffset:var(--ring-target,301.593)}}
+@keyframes heroRingValue{from{opacity:0;transform:translateY(6px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes heroRingText{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.hero-ring,.hero-ring-label{animation:none!important}.hero-ring-arc{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.hero-ring,.hero-ring-halo,.hero-ring-track,.hero-ring-arc,.hero-ring-value,.hero-ring-sub{animation:none!important}.hero-ring-arc{transition:none!important;stroke-dashoffset:var(--ring-target)!important}.hero-ring-halo{display:none}}
 .grid{display:grid;gap:15px}
 .metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:20px;min-width:0}
@@ -1004,18 +1014,24 @@ function renderSummaryStats(){
   const ring=el('heroRing');
   const existingArc=ring.querySelector('.hero-ring-arc');
   if(!existingArc){
-    ring.innerHTML='<circle cx="60" cy="60" r="48" fill="none" stroke="var(--hero-ring-track)" stroke-width="9"/><circle class="hero-ring-arc" cx="60" cy="60" r="48" fill="none" stroke="var(--blue)" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+circ+'" stroke-dashoffset="'+(heroRingAnimated?targetOffset.toFixed(2):circ)+'" transform="rotate(-90 60 60)"/><text class="hero-ring-label" x="60" y="60" text-anchor="middle" fill="var(--ink)" font-size="22" font-weight="700">'+overall.toFixed(1)+'%</text><text class="hero-ring-label" x="60" y="77" text-anchor="middle" fill="var(--hero-ring-sub)" font-size="10">Overall</text>';
+    const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const shouldAnimate=!heroRingAnimated&&!reduceMotion;
+    const enterCls=shouldAnimate?' is-entering':'';
+    ring.innerHTML='<circle class="hero-ring-halo" cx="60" cy="60" r="52" fill="none" stroke="var(--blue)" stroke-width="2" opacity="0"/><circle class="hero-ring-track" cx="60" cy="60" r="48" fill="none" stroke="var(--hero-ring-track)" stroke-width="9"/><circle class="hero-ring-arc'+enterCls+'" cx="60" cy="60" r="48" fill="none" stroke="var(--blue)" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+circ+'" stroke-dashoffset="'+(shouldAnimate?circ:targetOffset.toFixed(2))+'" style="--ring-target:'+targetOffset.toFixed(2)+'" transform="rotate(-90 60 60)"/><text class="hero-ring-value" x="60" y="60" text-anchor="middle" fill="var(--ink)" font-size="22" font-weight="700">'+overall.toFixed(1)+'%</text><text class="hero-ring-sub" x="60" y="77" text-anchor="middle" fill="var(--hero-ring-sub)" font-size="10">Overall</text>';
     const arc=ring.querySelector('.hero-ring-arc');
     arc.setAttribute('data-target',targetOffset.toFixed(2));
-    if(!heroRingAnimated){
-      heroRingAnimated=true;
-      requestAnimationFrame(()=>requestAnimationFrame(()=>{arc.setAttribute('stroke-dashoffset',arc.getAttribute('data-target')||targetOffset.toFixed(2))}));
+    heroRingAnimated=true;
+    if(shouldAnimate){
+      const finishEntrance=()=>{arc.classList.remove('is-entering');arc.setAttribute('stroke-dashoffset',arc.getAttribute('data-target')||targetOffset.toFixed(2));};
+      arc.addEventListener('animationend',finishEntrance,{once:true});
+      setTimeout(finishEntrance,1400);
     }
   }else{
+    existingArc.style.setProperty('--ring-target',targetOffset.toFixed(2));
     existingArc.setAttribute('data-target',targetOffset.toFixed(2));
     existingArc.setAttribute('stroke-dashoffset',targetOffset.toFixed(2));
-    const labels=ring.querySelectorAll('.hero-ring-label');
-    if(labels[0])labels[0].textContent=overall.toFixed(1)+'%';
+    const val=ring.querySelector('.hero-ring-value');
+    if(val)val.textContent=overall.toFixed(1)+'%';
   }
   const subjCount=new Set(data.flatMap(r=>(r.sections||[]).map(s=>s.name).length?(r.sections||[]).map(s=>s.name):[r.subject])).size;
   el('metrics').innerHTML=[
