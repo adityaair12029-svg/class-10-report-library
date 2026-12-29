@@ -145,6 +145,52 @@
         }
       ],
       "reviewDate": "27 Dec 2026"
+    },
+    {
+      "number": "04",
+      "title": "Class 10 Science Sample Paper 03",
+      "subject": "Science",
+      "scope": "Full syllabus",
+      "areas": [
+        "Biology",
+        "Chemistry",
+        "Physics"
+      ],
+      "chapters": [
+        "Life Processes",
+        "Heredity",
+        "Reproduction",
+        "Control and Coordination",
+        "Our Environment",
+        "Carbon and Its Compounds",
+        "Metals and Non-metals",
+        "Chemical Reactions and Equations",
+        "Acids, Bases and Salts",
+        "Light - Reflection and Refraction",
+        "Human Eye and the Colourful World",
+        "Magnetic Effects of Electric Current",
+        "Electricity"
+      ],
+      "score": 67.5,
+      "maximum": 80,
+      "sections": [
+        {
+          "name": "Biology",
+          "score": 24.5,
+          "maximum": 30
+        },
+        {
+          "name": "Chemistry",
+          "score": 21,
+          "maximum": 25
+        },
+        {
+          "name": "Physics",
+          "score": 22,
+          "maximum": 25
+        }
+      ],
+      "reviewDate": "29 Dec 2026"
     }
   ]
 }
