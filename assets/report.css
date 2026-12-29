@@ -98,6 +98,34 @@ nav button,.btn,.qnum,.spot{transition:background-color .16s ease,color .16s eas
 .tutor-form{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
 .tutor-form input{flex:1;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--paper);color:var(--ink)}
 @media(max-width:720px){.bilingual-grid{grid-template-columns:1fr}}
+.pdf-pane-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);background:#eef6fb;font-size:13px;font-weight:650;color:var(--ink)}
+[data-theme="dark"] .pdf-pane-bar{background:#17324a}
+.pdf-pane-scroll{overflow:auto;max-height:76vh}
+.btn.is-speaking{background:var(--red);border-color:var(--red);color:#fff}
+.kw-box{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.kw-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:13px}
+.kw-list{display:flex;flex-wrap:wrap;gap:8px}
+.kw-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;cursor:pointer;background:#fff}
+[data-theme="dark"] .kw-chip{background:#1c2939}
+.kw-chip.done{background:#dcfce7;border-color:#86efac;color:#166534;font-weight:600}
+[data-theme="dark"] .kw-chip.done{background:#143a2b;border-color:#22c55e;color:#a7f3d0}
+.retry-box{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--paper)}
+.retry-box>summary{cursor:pointer;font-weight:650;color:var(--blue);font-size:14px}
+.retry-inner{margin-top:10px}
+.retry-inner textarea{min-height:84px}
+.retry-result{margin-top:10px;padding:12px;border-radius:10px;border:1px solid var(--line);font-size:14px}
+.retry-result.ok{background:#dcfce7;border-color:#86efac;color:#14532d}
+.retry-result.warn{background:#fef3c7;border-color:#fcd34d;color:#78350f}
+.retry-result.err{background:#fee2e2;border-color:#fca5a5;color:#7f1d1d}
+[data-theme="dark"] .retry-result.ok{background:#143a2b;border-color:#22c55e;color:#bbf7d0}
+[data-theme="dark"] .retry-result.warn{background:#422c0c;border-color:#f59e0b;color:#fde68a}
+[data-theme="dark"] .retry-result.err{background:#451a1d;border-color:#ef4444;color:#fecaca}
+.retry-list{font-size:13px;margin-top:4px;line-height:1.5}
+.remark-note-box{margin-top:12px}
+.remark-note-box label{display:block;font-size:13px;margin-bottom:5px}
+.remark-note-box textarea{min-height:68px;font-size:14px}
+@media print{.pdf-pane-bar,.retry-box,.remark-note-box,.kw-box{display:none!important}}
+
 
 
 

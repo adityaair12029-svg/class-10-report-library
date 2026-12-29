@@ -86,8 +86,45 @@
   }
   const tabKeys = ['summary','subjects','compare','chapters','questions','practice','key','cards'];
   if (data.annotationReview?.pages?.length) tabKeys.splice(5, 0, 'handwriting');
-  let reviewPage=1, splitPdf=true;
+  let reviewPage=1, splitPdf=true, hwZoom=1;
   let active='summary', metric='score', comparison='score', analysisMode='type', chapterSubject=subjects[0], chapterGroup='Strengths', qSubject='all', qStatus='all', qType='all', qSelected=null, keySubject='all', keySelected=null, practiceSubject='all', practiceFilter='all', practiceId=qs[0].id, cardFilter='deductions';
+  let activeSpeakKey=null;
+  const stopSpeech=()=>{try{if('speechSynthesis' in window)window.speechSynthesis.cancel();}catch{}activeSpeakKey=null;document.querySelectorAll('[data-speak-key].is-speaking').forEach(el=>{el.classList.remove('is-speaking');el.textContent=el.dataset.origLabel||el.textContent;});};
+  function speakText(text, speakLang, btn, key){
+    if(!('speechSynthesis' in window)){btn.textContent='No audio';return;}
+    if(activeSpeakKey===key){stopSpeech();return;}
+    stopSpeech();
+    const u=new SpeechSynthesisUtterance(String(text||'').slice(0,1800));
+    u.lang=speakLang==='hi'?'hi-IN':'en-IN';
+    u.rate=0.98;
+    const voices=window.speechSynthesis.getVoices()||[];
+    const pick=voices.find(v=>v.lang?.toLowerCase().startsWith(speakLang==='hi'?'hi':'en-in'))||voices.find(v=>v.lang?.toLowerCase().startsWith(speakLang==='hi'?'hi':'en'));
+    if(pick)u.voice=pick;
+    activeSpeakKey=key;
+    btn.dataset.origLabel=btn.dataset.origLabel||btn.textContent;
+    btn.textContent='■ Stop';
+    btn.classList.add('is-speaking');
+    u.onend=()=>{if(activeSpeakKey===key)stopSpeech();};
+    u.onerror=()=>{if(activeSpeakKey===key)stopSpeech();};
+    window.speechSynthesis.speak(u);
+  }
+  const STOP_WORDS=new Set(['this','that','with','from','into','have','been','will','would','could','should','their','there','about','which','when','where','what','than','then','also','only','very','each','some','such','more','most','both','does','thus','hence','therefore','because','while','given','answer','question','marks','point','points','student','using','used','like','they','them','your','were','here','after','before','between','under','over','above','below','through','other','these','those','made','make','form','forms','part','parts','called','known','shows','show','means','explain','state','write','define','draw','find','calculate','since']);
+  function extractKeywords(answer, maxItems=6){
+    const raw=String(answer||'');
+    if(!raw.trim())return [];
+    const out=[], seen=new Set();
+    const add=s=>{const t=s.trim().replace(/[.,;:!?()[\]]+$/,'');const k=t.toLowerCase();if(t.length<3||t.length>36||STOP_WORDS.has(k)||seen.has(k))return;seen.add(k);out.push(t);};
+    // Formulas / equations first
+    (raw.match(/[A-Za-z0-9ΔρΩλ°]+\s*[=→↔]\s*[A-Za-z0-9+\-*/^().,°Ω\s]{1,18}/g)||[]).slice(0,3).forEach(add);
+    // Capitalized scientific/CBSE terms or Devanagari key words
+    (raw.match(/\b[A-Z][a-zA-Z-]{3,}(?:\s+[A-Z][a-zA-Z-]{3,})?\b/g)||[]).forEach(add);
+    // Longer content words fallback
+    raw.split(/[\s,;:.()/\n]+/).forEach(w=>{if(w.length>=6||/[\u0900-\u097f]{3,}/.test(w))add(w);});
+    return out.slice(0,maxItems);
+  }
+  function getNoteKey(q){return String(data.number||'00')+'-'+q.id;}
+  function readMistakeNote(q){try{const m=JSON.parse(localStorage.getItem('class10-mistake-notes')||'{}')||{};return m[getNoteKey(q)]||'';}catch{return '';}}
+  function saveMistakeNote(q, val){try{const m=JSON.parse(localStorage.getItem('class10-mistake-notes')||'{}')||{};m[getNoteKey(q)]=val;localStorage.setItem('class10-mistake-notes',JSON.stringify(m));}catch{}}
   const legend = items => '<div class="legend">'+items.map(s=>'<span><i style="background:'+s.color+'"></i>'+esc(s.name)+'</span>').join('')+'</div>';
   const options = (items, selected) => items.map(([v,n])=>'<option value="'+esc(v)+'" '+(v===selected?'selected':'')+'>'+esc(n)+'</option>').join('');
   const subjectOptions = selected => options([['all','All subjects'],...subjects.map(s=>[s,s])],selected);
@@ -222,12 +259,72 @@
     return '<div class="question-grid">'+list.map(q=>'<button class="qnum '+state(q)+(q.id===selected?' selected':'')+'" data-'+attr+'="'+q.id+'" title="Question '+q.id+' · '+fmt(q.score)+'/'+q.max+'">'+q.id+'</button>').join('')+'</div>';
   }
   function detail(q) {
-    return '<div class="question-detail"><div class="row"><h3>Question '+q.id+' · '+esc(q.subject)+'</h3><b>'+fmt(q.score)+' / '+q.max+'</b></div><div class="tag">'+esc(q.chapter)+'</div><p><b>'+esc(q.prompt)+'</b></p><p><b>Submitted answer</b></p><div class="answer">'+esc(q.given)+'</div><p>'+esc(q.note)+'</p>'+(q.parts?.length?'<div class="answer">'+q.parts.map(p=>'<div class="row"><span>'+esc(p.label)+'</span><b>'+esc(p.marks)+'</b></div>').join('')+'</div>':'')+'<div class="toolbar" style="margin:12px 0"><button type="button" class="btn small primary" data-ask-q="'+q.id+'">Ask AI Tutor about Q'+q.id+'</button><button type="button" class="btn small" data-bi-q="'+q.id+'">EN + हिंदी Marking Scheme</button></div><div id="biBox-'+q.id+'"></div><details><summary>Model answer</summary><div class="answer">'+esc(q.answer)+'</div></details></div>';
+    const kws=q.max>=2?extractKeywords(q.answer,6):[];
+    const savedKw=(attempts[q.id]?.kw)||[];
+    const noteVal=readMistakeNote(q);
+    const isWrong=!q.waiver&&q.score<q.max;
+    const kwHtml=kws.length?'<div class="kw-box"><div class="kw-head"><b>CBSE Marking-Scheme Keyword Checklist</b><span class="tag">'+savedKw.filter(k=>kws.includes(k)).length+'/'+kws.length+' ticked</span></div><div class="kw-list">'+kws.map(kw=>'<label class="kw-chip'+(savedKw.includes(kw)?' done':'')+'"><input type="checkbox" data-kw-q="'+q.id+'" value="'+esc(kw)+'"'+(savedKw.includes(kw)?' checked':'')+'><span>'+esc(kw)+'</span></label>').join('')+'</div></div>':'';
+    const retryHtml='<details class="retry-box"'+(isWrong?'':'')+'><summary>Re-attempt with AI Photo / Text Grading</summary><div class="retry-inner"><textarea id="retryText-'+q.id+'" placeholder="Write your improved answer here (or attach a photo of your handwritten sheet below)…"></textarea><div class="toolbar" style="margin-top:8px"><label class="btn small">Attach photo<input type="file" id="retryImg-'+q.id+'" accept="image/*" hidden></label><span class="tag" id="retryImgName-'+q.id+'"></span><button type="button" class="btn small primary" data-grade-retry="'+q.id+'">Check with AI</button></div><div id="retryResult-'+q.id+'"></div></div></details>';
+    const noteHtml='<div class="remark-note-box"><label for="qNote-'+q.id+'"><b>Personal Re-mark Note</b> <span class="tag">(saved privately, does not edit your score)</span></label><textarea id="qNote-'+q.id+'" data-remark-q="'+q.id+'" placeholder="Write what to remember before the board exam…">'+esc(noteVal)+'</textarea></div>';
+    return '<div class="question-detail"><div class="row"><h3>Question '+q.id+' · '+esc(q.subject)+'</h3><b>'+fmt(q.score)+' / '+q.max+'</b></div><div class="tag">'+esc(q.chapter)+'</div><p><b>'+esc(q.prompt)+'</b></p><p><b>Submitted answer</b></p><div class="answer">'+esc(q.given)+'</div><p>'+esc(q.note)+'</p>'+(q.parts?.length?'<div class="answer">'+q.parts.map(p=>'<div class="row"><span>'+esc(p.label)+'</span><b>'+esc(p.marks)+'</b></div>').join('')+'</div>':'')+'<div class="toolbar" style="margin:12px 0"><button type="button" class="btn small primary" data-ask-q="'+q.id+'">Ask AI Tutor about Q'+q.id+'</button><button type="button" class="btn small" data-bi-q="'+q.id+'">EN + हिंदी Marking Scheme</button><button type="button" class="btn small" data-speak-key="en-'+q.id+'" data-speak-q="'+q.id+'" data-speak-lang="en">Listen EN</button><button type="button" class="btn small" data-speak-key="hi-'+q.id+'" data-speak-q="'+q.id+'" data-speak-lang="hi">हिंदी सुनें</button></div><div id="biBox-'+q.id+'"></div><details><summary>Model answer</summary><div class="answer">'+esc(q.answer)+'</div>'+kwHtml+'</details>'+(!data.readOnlyShare?retryHtml+noteHtml:'')+'</div>';
   }
   function bindDetailTools(){
     document.querySelectorAll('[data-ask-q]').forEach(b=>b.onclick=()=>{
       const q=qs.find(x=>x.id===+b.dataset.askQ);
       if(q)openTutorForQuestion(q);
+    });
+    document.querySelectorAll('[data-speak-q]').forEach(b=>b.onclick=()=>{
+      const q=qs.find(x=>x.id===+b.dataset.speakQ);if(!q)return;
+      const sl=b.dataset.speakLang==='hi'?'hi':'en';
+      const speech=sl==='hi'
+        ? 'प्रश्न '+q.id+'. '+q.prompt+'. शिक्षक टिप्पणी: '+(q.note||'')+'. आदर्श उत्तर: '+(q.answer||'')
+        : 'Question '+q.id+'. '+q.prompt+'. Teacher feedback: '+(q.note||'')+'. Model answer: '+(q.answer||'');
+      speakText(speech,sl,b,b.dataset.speakKey);
+    });
+    document.querySelectorAll('[data-remark-q]').forEach(t=>t.oninput=()=>{
+      const q=qs.find(x=>x.id===+t.dataset.remarkQ);
+      if(q)saveMistakeNote(q,t.value);
+    });
+    document.querySelectorAll('[data-kw-q]').forEach(cb=>cb.onchange=()=>{
+      const qid=+cb.dataset.kwQ;
+      const rec=attempts[qid]||(attempts[qid]={});
+      const set=new Set(rec.kw||[]);
+      if(cb.checked)set.add(cb.value);else set.delete(cb.value);
+      rec.kw=[...set];save();
+      cb.closest('.kw-chip')?.classList.toggle('done',cb.checked);
+      const box=cb.closest('.kw-box');
+      if(box){const all=box.querySelectorAll('input[type="checkbox"]').length,done=box.querySelectorAll('input[type="checkbox"]:checked').length;const tg=box.querySelector('.tag');if(tg)tg.textContent=done+'/'+all+' ticked';}
+    });
+    document.querySelectorAll('input[id^="retryImg-"]').forEach(inp=>inp.onchange=()=>{
+      const id=inp.id.replace('retryImg-','');
+      const lbl=$('retryImgName-'+id);
+      if(lbl)lbl.textContent=inp.files?.[0]?.name||'';
+    });
+    document.querySelectorAll('[data-grade-retry]').forEach(b=>b.onclick=async()=>{
+      const q=qs.find(x=>x.id===+b.dataset.gradeRetry);if(!q)return;
+      const txt=($('retryText-'+q.id)?.value||'').trim();
+      const file=$('retryImg-'+q.id)?.files?.[0]||null;
+      const out=$('retryResult-'+q.id);if(!out)return;
+      if(!txt&&!file){out.innerHTML='<p class="muted-note" style="color:var(--red)">Type your answer or attach a photo first.</p>';return;}
+      b.disabled=true;out.innerHTML='<p class="muted-note">Grading your re-attempt with AI…</p>';
+      try{
+        let image=null;
+        if(file){
+          const dataUrl=await new Promise((resolve,reject)=>{const fr=new FileReader();fr.onload=()=>resolve(String(fr.result||''));fr.onerror=()=>reject(new Error('Could not read photo.'));fr.readAsDataURL(file);});
+          image={data:dataUrl,mimeType:file.type||'image/jpeg'};
+        }
+        const res=await fetch('/api/grade-retry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:q.prompt,modelAnswer:q.answer,maxMarks:q.max,studentText:txt,image,language:lang})});
+        const d=await res.json();
+        if(!res.ok)throw new Error(d.error||'Could not grade retry.');
+        const pctScore=q.max?(100*d.score/q.max):0;
+        const cls=pctScore>=85?'ok':pctScore>=50?'warn':'err';
+        out.innerHTML='<div class="retry-result '+cls+'"><div class="row"><b>AI Retry Score: '+fmt(d.score)+' / '+fmt(d.maxMarks)+'</b><span class="tag">'+Math.round(pctScore)+'%</span></div>'+
+          (d.feedback?'<p style="margin:6px 0">'+esc(d.feedback)+'</p>':'')+
+          (d.improved?.length?'<div class="retry-list"><b>What improved:</b> '+d.improved.map(x=>'<span>✓ '+esc(x)+'</span>').join(' · ')+'</div>':'')+
+          (d.remaining?.length?'<div class="retry-list"><b>Still to polish:</b> '+d.remaining.map(x=>'<span>• '+esc(x)+'</span>').join(' · ')+'</div>':'')+
+          (d.keywordsHit?.length?'<div class="tag" style="margin-top:6px">Keywords hit: '+d.keywordsHit.map(esc).join(', ')+'</div>':'')+'</div>';
+        const rec=attempts[q.id]||(attempts[q.id]={});rec.selfScore=d.score;save();
+      }catch(err){out.innerHTML='<p class="muted-note" style="color:var(--red)">'+esc(err.message)+'</p>';}finally{b.disabled=false;}
     });
     document.querySelectorAll('[data-bi-q]').forEach(b=>b.onclick=async()=>{
       const q=qs.find(x=>x.id===+b.dataset.biQ);
@@ -308,12 +405,13 @@
           [item.label,item.label2].filter(Boolean).map(label=>'<span class="correction-label" lang="'+(/[\u0900-\u097f]/.test(label)?'hi':'en')+'">'+esc(label)+'</span>').join('')+
           (matched?'<div class="toolbar" style="margin-top:8px"><button type="button" class="btn small" data-jump-q="'+qid+'">Jump to Q'+qid+' →</button><button type="button" class="btn small" data-ask-hw="'+qid+'">Ask AI</button></div>':'')+'</div>';
       }).join('')+'</div>';
-    const pdfHtml=review.url?'<div class="split-pane-pdf">'+(isImage?'<img src="'+esc(review.url)+'" alt="Submitted answer sheet">':'<object data="'+pdfSrc+'" type="application/pdf"><p style="padding:18px"><a class="btn primary" href="'+pdfSrc+'" target="_blank" rel="noopener">Open annotated PDF ↗</a></p></object>')+'</div>':'';
+    const pdfHtml=review.url?'<div class="split-pane-pdf'+(hwZoom>1?' is-zoomed':'')+'"><div class="pdf-pane-bar"><span>Sheet Page '+page.page+'</span><div class="toolbar"><button type="button" class="btn small'+(hwZoom===1?' active':'')+'" data-hw-zoom="1">Fit</button><button type="button" class="btn small'+(hwZoom>1?' active':'')+'" data-hw-zoom="1.45">145%</button></div></div><div class="pdf-pane-scroll">'+(isImage?'<img src="'+esc(review.url)+'" style="width:'+(hwZoom*100)+'%;max-height:'+(hwZoom>1?'none':'74vh')+'" alt="Submitted answer sheet">':'<object data="'+pdfSrc+'" type="application/pdf" style="width:'+(hwZoom*100)+'%;height:'+(hwZoom>1?'92vh':'72vh')+'"><p style="padding:18px"><a class="btn primary" href="'+pdfSrc+'" target="_blank" rel="noopener">Open annotated PDF ↗</a></p></object>')+'</div></div>':'';
     $('handwritingContent').innerHTML='<div class="card"><div class="head"><h2>'+esc(tr('handwriting'))+'</h2><div class="toolbar">'+(review.url?'<button class="btn '+(splitPdf?'active':'')+'" id="toggleSplit">'+esc(splitPdf?tr('splitOn'):tr('splitOff'))+'</button><a class="btn primary" href="'+esc(review.url)+'" target="_blank" rel="noopener">Open PDF ↗</a>':'')+'</div></div>'+
       '<p class="muted-note">AI-assisted teacher-style review. Red ticks show accepted work, circles flag corrections, and G marks grace credit. Score: '+fmt(total.score)+'/'+total.max+'. Spelling suggestions carry no separate deduction.</p>'+
       '<div class="toolbar">'+review.pages.map(p=>'<button class="btn small '+(p.page===page.page?'active':'')+'" data-review-page="'+p.page+'">Page '+p.page+'</button>').join('')+'</div></div>'+
       (splitPdf&&review.url?'<div class="split-view">'+pdfHtml+notesHtml+'</div>':notesHtml);
     if($('toggleSplit'))$('toggleSplit').onclick=()=>{splitPdf=!splitPdf;renderHandwriting()};
+    document.querySelectorAll('[data-hw-zoom]').forEach(b=>b.onclick=()=>{hwZoom=Number(b.dataset.hwZoom)||1;renderHandwriting()});
     document.querySelectorAll('[data-review-page]').forEach(b=>b.onclick=()=>{reviewPage=+b.dataset.reviewPage;renderHandwriting()});
     document.querySelectorAll('[data-jump-q]').forEach(b=>b.onclick=()=>{qSubject='all';qStatus='all';qType='all';qSelected=+b.dataset.jumpQ;go('questions',true)});
     document.querySelectorAll('[data-ask-hw]').forEach(b=>b.onclick=()=>{const q=qs.find(x=>x.id===+b.dataset.askHw);if(q)openTutorForQuestion(q)});

@@ -10,7 +10,7 @@ import sharp from 'sharp';
 import { PDFDocument } from 'pdf-lib';
 import { GoogleGenAI } from '@google/genai';
 import { buildAnnotatedReviewPdf } from './tools/pdfAnnotator.mjs';
-import { buildReportCardPdf, buildProgressReportPdf, buildCertificatePdf } from './tools/reportCardPdf.mjs';
+import { buildReportCardPdf, buildProgressReportPdf, buildCertificatePdf, buildMistakeBookletPdf } from './tools/reportCardPdf.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -1704,6 +1704,106 @@ app.get('/api/certificate.pdf', async (req, res) => {
     return res.send(pdfBuf);
   } catch (err) {
     return res.status(500).json({ error: err?.message || 'Could not generate certificate PDF.' });
+  }
+});
+
+// --- One-Click Mistake-Only Revision Booklet PDF ---
+app.get('/api/mistake-booklet.pdf', async (req, res) => {
+  try {
+    const subject = String(req.query.subject || '').trim().slice(0, 60);
+    const reports = loadAllReports();
+    const pdfBuf = await buildMistakeBookletPdf(reports, { subject });
+    const slug = subject ? `-${subject.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}` : '';
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="class10-mistake-booklet${slug}.pdf"`);
+    return res.send(pdfBuf);
+  } catch (err) {
+    return res.status(500).json({ error: err?.message || 'Could not generate mistake booklet PDF.' });
+  }
+});
+
+// --- Re-attempt Question Instant AI Photo / Text Grader (free-tier gemini-helium) ---
+app.post('/api/grade-retry', async (req, res) => {
+  try {
+    const promptText = String(req.body?.prompt || '').trim().slice(0, 1600);
+    const modelAnswer = String(req.body?.modelAnswer || '').trim().slice(0, 3200);
+    const maxMarks = Math.max(0.5, Math.min(20, Number(req.body?.maxMarks) || 1));
+    const studentText = String(req.body?.studentText || '').trim().slice(0, 3200);
+    const language = String(req.body?.language || 'en').trim();
+    const image = req.body?.image;
+
+    let imageBlock = null;
+    if (image && image.data) {
+      const mimeType = String(image.mimeType || 'image/jpeg').trim().toLowerCase();
+      if (!mimeType.startsWith('image/')) {
+        return res.status(400).json({ error: 'Only image files (PNG, JPG, WebP) are supported for handwritten retries.' });
+      }
+      const b64 = String(image.data).replace(/^data:[^;]+;base64,/, '');
+      if (!b64) return res.status(400).json({ error: 'Uploaded retry image is empty.' });
+      const buf = Buffer.from(b64, 'base64');
+      if (buf.length > 12 * 1024 * 1024) {
+        return res.status(413).json({ error: 'Retry image must be 12 MB or smaller.' });
+      }
+      const ready = await compressForGemini(buf, mimeType, b64);
+      imageBlock = { type: 'image', mime_type: ready.mimeType, data: ready.base64 };
+    }
+
+    if (!studentText && !imageBlock) {
+      return res.status(400).json({ error: 'Please type your answer or upload a clear photo of your handwritten retry.' });
+    }
+    if (!promptText && !modelAnswer) {
+      return res.status(400).json({ error: 'Question context is missing.' });
+    }
+
+    const langHint = language === 'hi'
+      ? 'Write feedback in clear simple Devanagari Hindi (keeping formulas/terms intact).'
+      : language === 'hinglish'
+        ? 'Write feedback in friendly Hinglish like a helpful CBSE board teacher.'
+        : 'Write feedback in clear, encouraging English like a CBSE board examiner.';
+
+    const schema = {
+      type: 'object',
+      properties: {
+        score: { type: 'number', description: `Marks earned out of ${maxMarks} (can use 0.5 steps)` },
+        maxMarks: { type: 'number' },
+        improved: { type: 'array', items: { type: 'string' }, description: '1-3 short points the student got right' },
+        remaining: { type: 'array', items: { type: 'string' }, description: '0-3 short missing points or mistakes left' },
+        keywordsHit: { type: 'array', items: { type: 'string' }, description: 'Marking-scheme keywords/formulas included' },
+        feedback: { type: 'string', description: 'Short actionable 1-2 sentence remark' },
+      },
+      required: ['score', 'maxMarks', 'improved', 'remaining', 'keywordsHit', 'feedback'],
+    };
+
+    const instructions = [
+      `You are a fair CBSE Class 10 board examiner grading a student's re-attempt.`,
+      `Maximum marks: ${maxMarks}. Be realistic and generous for equivalent correct wording/steps. Use 0.5-mark increments when appropriate.`,
+      langHint,
+      promptText ? `Question: ${promptText}` : '',
+      modelAnswer ? `Model Answer / Marking Scheme: ${modelAnswer}` : '',
+      studentText ? `Student Typed Retry: ${studentText}` : 'Read the handwritten answer from the attached photo carefully before grading.',
+    ].filter(Boolean).join('\n');
+
+    const input = imageBlock ? [{ type: 'text', text: instructions }, imageBlock] : instructions;
+    const ai = getAiClient();
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      input,
+      store: false,
+      generation_config: { thinking_level: 'low' },
+      response_format: { type: 'text', mime_type: 'application/json', schema },
+    });
+    const out = extractJsonObject(interaction.output_text);
+    const clampedScore = Math.max(0, Math.min(maxMarks, Math.round((Number(out.score) || 0) * 2) / 2));
+    return res.json({
+      score: clampedScore,
+      maxMarks,
+      improved: Array.isArray(out.improved) ? out.improved.slice(0, 4) : [],
+      remaining: Array.isArray(out.remaining) ? out.remaining.slice(0, 4) : [],
+      keywordsHit: Array.isArray(out.keywordsHit) ? out.keywordsHit.slice(0, 8) : [],
+      feedback: String(out.feedback || '').trim(),
+    });
+  } catch (err) {
+    return sendGeminiError(res, err, 'Could not grade your retry attempt.');
   }
 });
 

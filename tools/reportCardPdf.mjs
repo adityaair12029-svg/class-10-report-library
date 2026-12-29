@@ -565,3 +565,200 @@ export async function buildCertificatePdf({ studentName = 'Class 10 Scholar', st
   return Buffer.from(await pdfDoc.save());
 }
 
+/**
+ * Generates a printable multi-page Mistake-Only Revision Booklet PDF grouped by chapter,
+ * containing every wrong/partial question across all reports (optionally filtered by subject).
+ */
+export async function buildMistakeBookletPdf(reports, { subject = '' } = {}) {
+  const pdfDoc = await PDFDocument.create();
+  const subFilter = String(subject || '').trim();
+  pdfDoc.setTitle(subFilter ? `Mistake Revision Booklet - ${subFilter}` : 'Class 10 Mistake Revision Booklet');
+  pdfDoc.setAuthor('Class 10 Report Library');
+
+  const mistakes = [];
+  for (const r of reports) {
+    for (const q of r.questions || []) {
+      if (q.waiver || Number(q.score) >= Number(q.max)) continue;
+      const qSubj = String(q.subject || r.subject || 'General').trim();
+      if (subFilter && qSubj.toLowerCase() !== subFilter.toLowerCase()) continue;
+      mistakes.push({
+        paper: String(r.number || ''),
+        paperTitle: String(r.title || ''),
+        id: q.id,
+        subject: qSubj,
+        chapter: String(q.chapter || 'General').trim(),
+        score: Number(q.score) || 0,
+        max: Number(q.max) || 0,
+        lost: Math.max(0, (Number(q.max) || 0) - (Number(q.score) || 0)),
+        tag: String(q.tag || (Number(q.score) === 0 ? 'Concept' : 'Incomplete')).trim() || 'Other',
+        prompt: String(q.prompt || '').trim(),
+        given: String(q.given || 'Not attempted').trim(),
+        note: String(q.note || '').trim(),
+        answer: String(q.answer || '').trim(),
+      });
+    }
+  }
+
+  const totalLost = mistakes.reduce((a, m) => a + m.lost, 0);
+  const zeroCount = mistakes.filter(m => m.score === 0).length;
+  const partialCount = mistakes.filter(m => m.score > 0).length;
+  const tagCounts = new Map();
+  const chMap = new Map();
+  for (const m of mistakes) {
+    tagCounts.set(m.tag, (tagCounts.get(m.tag) || 0) + 1);
+    const ck = `${m.subject} · ${m.chapter}`;
+    const g = chMap.get(ck) || { key: ck, subject: m.subject, chapter: m.chapter, lost: 0, items: [] };
+    g.lost += m.lost;
+    g.items.push(m);
+    chMap.set(ck, g);
+  }
+  const chapters = [...chMap.values()].sort((a, b) => b.lost - a.lost || b.items.length - a.items.length);
+  const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]);
+
+  const makeHdr = (title, subtitle) => [
+    `<rect width="${W}" height="${H}" fill="#ffffff"/>`,
+    `<rect x="0" y="0" width="${W}" height="104" fill="${NAVY}"/>`,
+    `<text x="64" y="50" font-family="${FONT_STACK}" font-size="28" font-weight="800" fill="#ffffff">${escXml(title)}</text>`,
+    `<text x="64" y="82" font-family="${FONT_STACK}" font-size="16" fill="#bfdcf5">${escXml(subtitle)}</text>`,
+  ].join('');
+
+  const pageSvgs = [];
+
+  // --- Cover / Summary Page ---
+  const cover = [];
+  cover.push(`<rect width="${W}" height="${H}" fill="#ffffff"/>`);
+  cover.push(`<rect x="0" y="0" width="${W}" height="212" fill="${NAVY}"/>`);
+  cover.push(`<text x="64" y="68" font-family="${FONT_STACK}" font-size="17" font-weight="700" fill="#9fd6f5" letter-spacing="2">CLASS 10 REPORT LIBRARY · TARGETED REVISION</text>`);
+  cover.push(`<text x="64" y="128" font-family="${FONT_STACK}" font-size="44" font-weight="800" fill="#ffffff">Mistake-Only Revision Booklet</text>`);
+  cover.push(`<text x="64" y="172" font-family="${FONT_STACK}" font-size="20" fill="#d3e6f6">${escXml(subFilter ? `Subject: ${subFilter}` : 'All Checked Subjects')}  ·  ${chapters.length} Chapters  ·  Generated ${new Date().toISOString().slice(0, 10)}</text>`);
+
+  let y = 252;
+  const kpis = [
+    ['Open Mistakes', String(mistakes.length), 'wrong & partial Qs', ERR_FG, ERR_BG],
+    ['Zero-Mark Qs', String(zeroCount), 'need concept review', ERR_FG, '#fff5f5'],
+    ['Partial-Mark Qs', String(partialCount), 'easy marks to gain', WARN_FG, WARN_BG],
+    ['Marks Recoverable', fmt(totalLost), 'potential score boost', OK_FG, OK_BG],
+  ];
+  kpis.forEach(([lbl, val, sub, fg, bg], i) => {
+    const x = 64 + i * 282;
+    cover.push(`<rect x="${x}" y="${y}" width="264" height="124" rx="14" fill="${bg}" stroke="${LINE}" stroke-width="1.4"/>`);
+    cover.push(`<text x="${x + 20}" y="${y + 34}" font-family="${FONT_STACK}" font-size="16" font-weight="700" fill="${MUTED}">${escXml(lbl)}</text>`);
+    cover.push(`<text x="${x + 20}" y="${y + 78}" font-family="${FONT_STACK}" font-size="36" font-weight="800" fill="${fg}">${escXml(val)}</text>`);
+    cover.push(`<text x="${x + 20}" y="${y + 104}" font-family="${FONT_STACK}" font-size="14.5" fill="${MUTED}">${escXml(sub)}</text>`);
+  });
+
+  // Error tag distribution
+  y += 168;
+  cover.push(`<text x="64" y="${y}" font-family="${FONT_STACK}" font-size="24" font-weight="800" fill="${NAVY}">Mistake Pattern Breakdown</text>`);
+  y += 20;
+  if (!tags.length) {
+    cover.push(`<rect x="64" y="${y}" width="1112" height="90" rx="12" fill="${OK_BG}" stroke="${LINE}"/>`);
+    cover.push(`<text x="96" y="${y + 52}" font-family="${FONT_STACK}" font-size="22" font-weight="700" fill="${OK_FG}">Zero open mistakes found${subFilter ? ` for ${escXml(subFilter)}` : ''} — amazing work!</text>`);
+  } else {
+    const tagColors = ['#dc2626', '#d97706', '#008dc4', '#7651c8', '#087e78', '#64748b'];
+    tags.slice(0, 6).forEach(([label, count], i) => {
+      const tp = pct(count, mistakes.length);
+      y += 42;
+      cover.push(`<text x="64" y="${y}" font-family="${FONT_STACK}" font-size="18" font-weight="700" fill="${INK}">${escXml(label)}</text>`);
+      cover.push(`<text x="1176" y="${y}" text-anchor="end" font-family="${FONT_STACK}" font-size="17" font-weight="700" fill="${MUTED}">${count} Q${count === 1 ? '' : 's'} (${tp.toFixed(0)}%)</text>`);
+      y += 10;
+      cover.push(`<rect x="64" y="${y}" width="1112" height="12" rx="6" fill="#e6edf4"/>`);
+      cover.push(`<rect x="64" y="${y}" width="${Math.max(8, (1112 * tp) / 100).toFixed(1)}" height="12" rx="6" fill="${tagColors[i % tagColors.length]}"/>`);
+      y += 6;
+    });
+  }
+
+  // Priority chapters index
+  if (chapters.length) {
+    y += 58;
+    cover.push(`<text x="64" y="${y}" font-family="${FONT_STACK}" font-size="24" font-weight="800" fill="${NAVY}">Highest-Priority Chapters (Most Marks Lost)</text>`);
+    y += 18;
+    cover.push(`<rect x="64" y="${y}" width="1112" height="40" rx="8" fill="${SOFT}"/>`);
+    cover.push(`<text x="82" y="${y + 26}" font-family="${FONT_STACK}" font-size="15" font-weight="700" fill="${MUTED}">CHAPTER &amp; SUBJECT</text>`);
+    cover.push(`<text x="840" y="${y + 26}" font-family="${FONT_STACK}" font-size="15" font-weight="700" fill="${MUTED}">MISTAKES</text>`);
+    cover.push(`<text x="1156" y="${y + 26}" text-anchor="end" font-family="${FONT_STACK}" font-size="15" font-weight="700" fill="${MUTED}">MARKS LOST</text>`);
+    y += 46;
+    chapters.slice(0, 12).forEach(ch => {
+      if (y > H - 140) return;
+      cover.push(`<line x1="64" y1="${y + 38}" x2="1176" y2="${y + 38}" stroke="${LINE}" stroke-width="1"/>`);
+      cover.push(`<text x="82" y="${y + 26}" font-family="${FONT_STACK}" font-size="17" font-weight="600" fill="${INK}">${escXml(ch.key.slice(0, 62))}</text>`);
+      cover.push(`<text x="840" y="${y + 26}" font-family="${FONT_STACK}" font-size="16" fill="${MUTED}">${ch.items.length} Q${ch.items.length === 1 ? '' : 's'}</text>`);
+      cover.push(`<text x="1156" y="${y + 26}" text-anchor="end" font-family="${FONT_STACK}" font-size="17" font-weight="800" fill="${ERR_FG}">-${fmt(ch.lost)} m</text>`);
+      y += 42;
+    });
+  }
+  pageSvgs.push(cover);
+
+  // --- Chapter-Grouped Mistake Cards ---
+  let mp = [];
+  let my = 128;
+  const startMPage = (sub) => {
+    mp = [makeHdr('Mistake Revision Sheets', sub)];
+    my = 128;
+  };
+  const flushMPage = () => { if (mp.length) pageSvgs.push(mp); mp = []; };
+
+  if (chapters.length) {
+    startMPage(`${mistakes.length} questions grouped by chapter · revise model answers before your next paper`);
+    for (const ch of chapters) {
+      // Chapter banner fits with at least first question card
+      if (my + 240 > H - 100 && my > 140) {
+        flushMPage();
+        startMPage(`Continued · ${subFilter || 'All Subjects'}`);
+      }
+      mp.push(`<rect x="64" y="${my}" width="1112" height="48" rx="10" fill="${SOFT}" stroke="#b8d9eb" stroke-width="1.2"/>`);
+      mp.push(`<text x="86" y="${my + 31}" font-family="${FONT_STACK}" font-size="20" font-weight="800" fill="${NAVY}">${escXml(ch.key.slice(0, 68))}</text>`);
+      mp.push(`<text x="1156" y="${my + 31}" text-anchor="end" font-family="${FONT_STACK}" font-size="15.5" font-weight="700" fill="${ERR_FG}">${ch.items.length} Q · -${fmt(ch.lost)} marks</text>`);
+      my += 62;
+
+      for (const m of ch.items) {
+        const promptLines = wrapText(m.prompt, 94).slice(0, 4);
+        const givenLines = wrapText(`Your attempt: ${m.given}`, 96).slice(0, 2);
+        const noteLines = m.note ? wrapText(`Teacher note: ${m.note}`, 96).slice(0, 3) : [];
+        const ansLines = m.answer ? wrapText(`Model answer: ${m.answer}`, 96).slice(0, 4) : [];
+        const cardH = 58 + (promptLines.length + givenLines.length + noteLines.length + ansLines.length) * 21 + 22;
+
+        if (my + cardH > H - 100 && my > 140) {
+          flushMPage();
+          startMPage(`Continued · ${ch.chapter}`);
+        }
+        const stCol = m.score === 0 ? ERR_FG : WARN_FG;
+        const stBg = m.score === 0 ? ERR_BG : WARN_BG;
+
+        mp.push(`<rect x="64" y="${my}" width="1112" height="${cardH}" rx="12" fill="#ffffff" stroke="${LINE}" stroke-width="1.4"/>`);
+        mp.push(`<rect x="64" y="${my}" width="7" height="${cardH}" rx="3" fill="${stCol}"/>`);
+        mp.push(`<text x="88" y="${my + 32}" font-family="${FONT_STACK}" font-size="18.5" font-weight="800" fill="${NAVY}">Paper ${escXml(m.paper)} · Q${escXml(m.id)}</text>`);
+        mp.push(`<rect x="920" y="${my + 11}" width="132" height="28" rx="14" fill="${stBg}"/>`);
+        mp.push(`<text x="986" y="${my + 30}" text-anchor="middle" font-family="${FONT_STACK}" font-size="13" font-weight="700" fill="${stCol}">${escXml(m.tag.slice(0, 14))}</text>`);
+        mp.push(`<text x="1156" y="${my + 32}" text-anchor="end" font-family="${FONT_STACK}" font-size="20" font-weight="800" fill="${stCol}">${fmt(m.score)}/${fmt(m.max)}</text>`);
+        mp.push(`<line x1="88" y1="${my + 46}" x2="1158" y2="${my + 46}" stroke="#edf2f7" stroke-width="1"/>`);
+
+        let ty = my + 69;
+        noteLinesDraw(mp, promptLines, 88, ty, 15.5, INK, 21); ty += promptLines.length * 21 + 5;
+        noteLinesDraw(mp, givenLines, 88, ty, 14.5, MUTED, 21); ty += givenLines.length * 21 + 3;
+        if (noteLines.length) {
+          noteLinesDraw(mp, noteLines, 88, ty, 14.5, stCol, 21); ty += noteLines.length * 21 + 3;
+        }
+        if (ansLines.length) {
+          noteLinesDraw(mp, ansLines, 88, ty, 14.5, TEAL, 21);
+        }
+        my += cardH + 14;
+      }
+      my += 8;
+    }
+    flushMPage();
+  }
+
+  const totalPages = pageSvgs.length;
+  for (let i = 0; i < totalPages; i++) {
+    const arr = pageSvgs[i];
+    arr.push(`<line x1="64" y1="${H - 76}" x2="1176" y2="${H - 76}" stroke="${LINE}" stroke-width="1.5"/>`);
+    arr.push(`<text x="64" y="${H - 42}" font-family="${FONT_STACK}" font-size="16" fill="${MUTED}">Class 10 Report Library · Mistake-Only Revision Booklet${subFilter ? ` · ${escXml(subFilter)}` : ''}</text>`);
+    arr.push(`<text x="1176" y="${H - 42}" text-anchor="end" font-family="${FONT_STACK}" font-size="16" font-weight="700" fill="${MUTED}">Page ${i + 1} of ${totalPages}</text>`);
+    await svgPageToPdfPage(pdfDoc, `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${arr.join('')}</svg>`);
+  }
+
+  return Buffer.from(await pdfDoc.save());
+}
+
+
