@@ -1,15 +1,15 @@
 {
   "title": "Class 10 Science | Paper 04",
-  "score": "61.5/80",
+  "score": "62.5/80",
   "pageSize": [1061, 1500],
   "pages": [
     {
-      "ticks": [[242,378],[242,482],[234,708],[234,826],[228,1055],[227,1181],[930,280],[930,610],[930,1100]],
-      "circles": [[200,258,248,298],[196,580,242,620],[185,928,233,984]],
-      "crosses": [[250,279],[245,601],[238,960]], "underlines": [[415,333,760,340],[390,875,680,880]], "grace": [], "blanks": [[420,930,435,1010]],
+      "ticks": [[242,378],[242,482],[234,708],[234,826],[234,940],[228,1055],[227,1181],[930,280],[930,610],[930,1100]],
+      "circles": [[200,258,248,298],[196,580,242,620]],
+      "crosses": [[250,279],[245,601]], "underlines": [[415,333,760,340],[390,875,680,880]], "grace": [], "blanks": [[420,930,435,1010]],
       "labels": [[840,540,"1.5/2"],[840,880,"1.5/2"],[840,750,"0/2"]],
       "notes": [
-        {"q":"Q1-9","score":"6/9","note":"Q1: cross-pollination. Q4: pseudopodia and food vacuole. Q7: reflex via nerves, lasting response via hormone."},
+        {"q":"Q1-9","score":"7/9","note":"Q1: cross-pollination. Q4: pseudopodia and food vacuole. Q7: D accepted on recheck for the nervous reflex and hormonal response."},
         {"q":"Q10-11","score":"1.5/2 each","note":"Villi and xylem are correct. Add the larger surface area and identify evaporation from leaves as the source of pull."},
         {"q":"Q12","score":"0/2","note":"Both parts are blank. Biomagnification increases persistent pesticide concentration; top consumers have the most."},
         {"q":"Q13","score":"3/3","note":"Food chain, food web, frog trophic level and the two outcomes for snakes are correct."}
@@ -31,7 +31,7 @@
       "crosses": [[250,625],[260,848]], "underlines": [[445,487,890,495],[320,1024,660,1030]], "grace": [[435,265],[260,950]], "blanks": [[435,265,450,330]],
       "labels": [[815,650,"1.5/3"],[815,1020,"2/3"],[820,1350,"4/4"]],
       "notes": [
-        {"q":"Q17-24","score":"6/8","note":"Q20: lead nitrate needs heat; quicklime releases heat. Q22: balance as 2HgS + 3O2 → 2HgO + 2SO2. Q23 receives Carbon bonding grace."},
+        {"q":"Q17-24","score":"6/8","note":"Q20: lead nitrate needs heat; quicklime releases heat. Q22: balance as 2HgS + 3O2 → 2HgO + 2SO2. Q21 B was already credited. Q23 receives Carbon bonding grace."},
         {"q":"Q25","score":"2/2 grace","note":"Carbon chapter question left blank. Full credit granted as requested."},
         {"q":"Q26","score":"1.5/3","note":"Galvanisation and the coating are correct. Zinc is more reactive and protects scratched iron by oxidising first."},
         {"q":"Q27-28","score":"2/3 and 4/4","note":"Q27 needs fixed versus mobile ions. Q28: P, R and basic antacid are correct."}
@@ -45,7 +45,7 @@
         {"q":"Q29","score":"5/5","note":"Plaster of Paris formula, heating at 373 K, setting with water and uses are accepted."},
         {"q":"Q30-32","score":"3/3","note":"All three choices are correct."},
         {"q":"Q33-34","score":"1.5/2 each","note":"Q33: P is denser because light is slower. Q34: 2 A is correct; voltage across 5 Ω is 10 V."},
-        {"q":"Q35","score":"2.5/3","note":"Refraction, dispersion, violet and looking west are correct. Label the observer and return path in the raindrop sketch."}
+        {"q":"Q35","score":"2.5/3","note":"The rainbow sketch and processes are credited. Label the observer and explain how light returns towards the observer."}
       ]
     },
     {
